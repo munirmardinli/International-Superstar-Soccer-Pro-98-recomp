@@ -1,0 +1,6 @@
+#!/bin/sh
+# Start the player kit from an unpacked AppImage folder. APPIMAGE is unset when
+# RecompLauncher runs the unpacked tree, so find files from this script.
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export APPDIR="${APPDIR:-$HERE}"
+exec "$HERE/usr/bin/ISSPro98Recomp" "$@"

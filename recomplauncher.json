@@ -1,0 +1,127 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "International Superstar Soccer Pro '98 Recompiled",
+  "repo": "munirmardinli/iss-pro-98-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your dump of the Europe release (SLES-01218): pick the .cue file, with its .bin tracks beside it. CHD and ISO also work.",
+      "help": "Use your own copy of International Superstar Soccer Pro '98. A multi-track dump needs every track beside the .cue.",
+      "formats": [
+        { "type": "file", "extensions": ["cue", "chd", "iso", "bin", "img", "car"] }
+      ],
+      "check": { "ids": ["SLES-01218"], "iso9660": "SLES_012.18" },
+      "dumps": [
+        { "name": "Europe", "size": 392798112, "crc32": "bc17731f" }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "ISSPro98Recomp.app",
+      "ISSPro98Recomp-linux-x86_64.AppImage",
+      "ISSPro98Recomp"
+    ],
+    "args": ["--prepare", "--disc", "{input:game}"],
+    "label": "Builds the game from your disc on this computer",
+    "done": ["{data}/prepared.txt"]
+  },
+  "start": {
+    "program": [
+      "ISSPro98Recomp.app",
+      "ISSPro98Recomp-linux-x86_64.AppImage",
+      "ISSPro98Recomp"
+    ],
+    "args": ["--disc", "{input:game}", "--no-launcher", "--memcard-dir", "{data}/saves"]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/settings.toml" }],
+      "game_path": "disc/path",
+      "new": {
+        "settings_format": "2",
+        "video/renderer": "\"opengl\"",
+        "video/fullscreen": "0",
+        "video/window_width": "1280",
+        "video/vsync": "\"on\"",
+        "video/internal_resolution": "\"4x\"",
+        "video/aspect_ratio": "\"4:3\""
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window",
+      "help": "Windowed uses Window size. Fullscreen fills the screen. Exclusive changes the display mode.",
+      "choices": [
+        { "label": "Windowed", "set": { "video/fullscreen": "0" } },
+        { "label": "Fullscreen", "set": { "video/fullscreen": "1" } },
+        { "label": "Exclusive", "set": { "video/fullscreen": "2" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "window_size",
+      "label": "Window size",
+      "help": "Width of the game window. The height stays 4:3.",
+      "choices": [
+        { "label": "960 x 720", "set": { "video/window_width": "960" } },
+        { "label": "1280 x 960", "set": { "video/window_width": "1280" } },
+        { "label": "1600 x 1200", "set": { "video/window_width": "1600" } },
+        { "label": "1920 x 1440", "set": { "video/window_width": "1920" } }
+      ],
+      "defaults": { "video/window_width": "1280", "video/fullscreen": "0" },
+      "when": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "What the game draws at. 4x is the fresh-profile default. 1x is the console picture.",
+      "choices": [
+        { "label": "1x", "set": { "video/internal_resolution": "\"1x\"" } },
+        { "label": "2x", "set": { "video/internal_resolution": "\"2x\"" } },
+        { "label": "4x", "set": { "video/internal_resolution": "\"4x\"" } },
+        { "label": "8x", "set": { "video/internal_resolution": "\"8x\"" } }
+      ],
+      "defaults": { "video/internal_resolution": "\"4x\"" }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "help": "On waits for the screen. Immediate can tear. Adaptive and VRR follow a variable-refresh display.",
+      "choices": [
+        { "label": "On", "set": { "video/vsync": "\"on\"" } },
+        { "label": "Immediate", "set": { "video/vsync": "\"immediate\"" } },
+        { "label": "Adaptive", "set": { "video/vsync": "\"adaptive\"" } },
+        { "label": "VRR", "set": { "video/vsync": "\"vrr\"" } }
+      ],
+      "defaults": { "video/vsync": "\"on\"" }
+    },
+    {
+      "id": "renderer",
+      "label": "Renderer",
+      "help": "OpenGL is the default. Software draws on the CPU.",
+      "choices": [
+        { "label": "OpenGL", "set": { "video/renderer": "\"opengl\"" } },
+        { "label": "Software", "set": { "video/renderer": "\"software\"" } }
+      ],
+      "defaults": { "video/renderer": "\"opengl\"" }
+    }
+  ],
+  "saves": ["{data}/saves", "{data}/settings.toml"],
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "mods": [{ "path": "{data}/mods" }],
+    "logs": [{ "path": "{data}" }],
+    "cache": [{ "path": "{data}/cache" }]
+  },
+  "looks": { "graphics": "opengl", "lines": 240 },
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Memory cards and the options stored with them.", "open": "saves" },
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" }
+  ]
+}

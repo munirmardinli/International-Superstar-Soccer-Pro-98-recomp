@@ -1,0 +1,14 @@
+International Superstar Soccer Pro '98 @VERSION@
+
+Start ISSPro98Recomp with your legally owned
+International Superstar Soccer Pro '98 disc. Pick the .cue when the
+dump is BIN/CUE, and keep every track beside it. The first start builds
+the game on this computer from that disc. No game disc or retail BIOS
+image is included. OpenBIOS is part of the sources the build uses.
+RecompLauncher can start the same program. The handbook is in docs/.
+
+Use the launcher to configure controls and mods. Internal Resolution starts
+at 4x on a fresh profile; its 1x through 32x choices remain subject to your
+GPU's texture and memory limits. Existing saved choices remain yours.
+
+Keep your native memory cards and settings when updating the application.

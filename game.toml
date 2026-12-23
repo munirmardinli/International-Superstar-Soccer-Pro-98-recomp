@@ -1,0 +1,54 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from the legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "International Superstar Soccer Pro '98"
+id = "SLES-01218"
+players = 2
+exe = "disc/SLES_012.18"
+disc = "International Superstar Soccer Pro 98/International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
+load_address = "0x80010000"
+entry_pc = "0x800155C8"
+text_size = "0x000CD800"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es) (Track 1).bin"
+cue_name = "International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
+boot_exe = "SLES_012.18"
+known_sizes = [392798112]
+known_md5 = [
+  "23b144b5c5a5b2c8f83646aa18b513d1",
+]
+known_sha1 = [
+  "9948c5d70ab0ab7f4806c65116bdcfe07af4a925",
+]
+known_crc32 = [
+  "bc17731f",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "build/generated/game"
+strict = true
+
+[runtime]
+window_title = "International Superstar Soccer Pro '98 Recompiled"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+[controller]
+default_mode = "digital"
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[netplay]
+require_cue = true
+required_tracks = 3
+required_disc_fp = "0dda9a8ede98e2f5318ad15a5be6ab2e1f26f988402fe4a06ff99747abb8838c"

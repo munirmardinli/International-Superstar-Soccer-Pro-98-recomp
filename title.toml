@@ -1,0 +1,16 @@
+[title]
+name = "International Superstar Soccer Pro '98"
+id = "SLES-01218"
+players = 2
+window_title = "International Superstar Soccer Pro '98 Recompiled"
+executable = "ISSPro98Recomp"
+# Original artwork. The PNG beside this ICO is what the window and the
+# AppImage load: assets/psxrecomp.png. Rebuild both with tools/make_icon.py.
+icon = "assets/psxrecomp.ico"
+cover = "assets/psxrecomp.png"
+
+[build]
+# Player packages ship OpenBIOS. A retail SCPH-1001 image is optional at
+# development time and is never packaged.
+bios_stems = ["OpenBIOS"]
+hook_globs = ["src/hooks/*.c", "src/hooks/*.cpp"]

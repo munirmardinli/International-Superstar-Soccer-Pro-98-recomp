@@ -1,0 +1,85 @@
+# Linux only. No disc, no retail BIOS, and no generated game C.
+# This workflow builds the player kit. The first start builds the game from
+# the player's own cue. It does not publish the AppImage.
+name: Linux
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install schema checker
+        run: python3 -m pip install jsonschema
+
+      - name: Repository checks
+        env:
+          CHECK_SCHEMA: "1"
+        run: |
+          set -eu
+          python3 tools/check_repo.py
+          found="$(find . \( -path ./psxrecomp -o -path ./recomp-ui -o -path ./.git \) -prune -o \
+            -type f \( -iname '*.cue' -o -iname '*.iso' -o -iname '*.chd' -o -iname '*.img' \
+              -o -iname 'SLES_012.18' -o -iname 'SCPH*.BIN' \) -print)"
+          if [ -n "$found" ]; then
+            echo "a disc, boot executable, or retail BIOS is in the checkout:"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: Build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build cmake g++ python3 file \
+            libsdl2-dev libasound2-dev libpulse-dev libx11-dev libxext-dev \
+            libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
+            libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev \
+            libegl1-mesa-dev libdbus-1-dev libudev-dev libwayland-dev
+          # The translator build picks clang when it is on PATH. Ubuntu 22.04's
+          # clang 14 rejects a structured binding this source captures.
+          sudo apt-get remove -y -qq 'clang*' || true
+          command -v g++
+          if command -v clang++ >/dev/null; then
+            echo "clang++ is still on PATH"
+            exit 1
+          fi
+
+      - name: Get the translator and the AppImage tool
+        run: |
+          python3 psxrecomp/psxrecomp_cli.py ensure-emitters --project-root .
+          curl -fsSL --retry 3 -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          echo "$PWD" >> "$GITHUB_PATH"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      - name: Package the Linux player kit
+        run: python3 tools/player_kit.py package
+
+      - name: Smoke test the player kit
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          image="dist/ISSPro98Recomp-v${version}-linux-x86_64.AppImage"
+          python3 tools/player_kit.py smoke "$image"
+          python3 tools/check_package.py "$image"

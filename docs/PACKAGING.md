@@ -1,0 +1,68 @@
+# Packaging
+
+`tools/player_kit.py` packages the Linux and macOS player kits. `./build-docker.sh` runs the Linux kit inside the builder image. `./build-macos.sh` runs the macOS kit on a Mac. The kit copies no disc, no retail BIOS, no saves, and no generated C. The first start builds the game from the player's cue.
+
+[Build](BUILDING.md) first. The Docker build already packages the result.
+
+Output goes to `dist/`.
+
+## What goes into the package
+
+- the player-kit starter `ISSPro98Recomp`
+- the translator `psxrecomp-game`
+- the compiler pack `cmake-clang-v1-linux-x64.zip` on Linux, or `cmake-clang-v1-macos-universal.zip` on macOS
+- the sources needed to build the game, including `game.toml` without the developer line `disc = ...`
+- `recomplauncher.json`
+- `README.md`, `CHANGELOG.md`, `START_HERE.txt`, and `docs/`
+
+The script stops if it finds a disc file, a file named `SCPH...`, `settings.toml`, `state.toml`, `disc.cfg`, or `bios.cfg` in the package. `bios/openbios.bin` is the exception to the rule against `.bin`.
+
+## Linux
+
+A Linux build produces the AppImage, and a tarball of the same folder:
+
+```text
+dist/ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage
+dist/ISSPro98Recomp-v0.1.0-linux-x86_64.tar.xz
+```
+
+The AppImage is the Linux file on the GitHub release. The desktop file is `packaging/linux/ISSPro98Recomp.desktop`. The icon beside it is named `ISSPro98Recomp.png`.
+
+## macOS
+
+A macOS build produces:
+
+```text
+dist/ISSPro98Recomp-v0.1.0-macos-arm64.zip
+```
+
+The zip holds `ISSPro98Recomp.app` and `recomplauncher.json`.
+
+`./build-docker.sh` puts `appimagetool` in the Linux image. Packaging stops if `appimagetool` is missing.
+
+## Check before you share a package
+
+The unpacked release must not contain:
+
+- `.cue`, `.bin` other than `openbios.bin`, `.iso`, `.chd`, `.img`
+- `SLES_012.18`
+- `SCPH1001.BIN` or any other retail BIOS
+- memory cards, `settings.toml`, `disc.cfg`
+
+```sh
+python3 tools/check_package.py dist/ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage
+```
+
+Then start the program with your own disc and save once. A package that only builds is not yet a tested game.
+
+## What this script does not replace
+
+`psxrecomp/tools/package_title_release.py` is the framework packager. It expects `packaging/release.toml` and the usual framework flow. This project packages with `packaging/package_release.py`, because the release also needs `recomplauncher.json` and the AppImage.
+
+Each archive gets a `.sha256` file beside it. `tools/check_package.py` checks the checksum and refuses an archive that contains a dump, a retail BIOS, or player state.
+
+GitHub CI and the local release command are described in [Releasing](RELEASING.md).
+
+## Version
+
+The version is in `VERSION`. It is currently `0.1.0`. Change that number and add the matching `CHANGELOG.md` section, then rebuild and package again. Packaging writes that version into `START_HERE.txt`.

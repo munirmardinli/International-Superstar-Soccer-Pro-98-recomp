@@ -1,0 +1,33 @@
+.DS_Store
+psx_last_run_report.json
+
+# Player dumps and AppleDouble sidecars stay out of git.
+International Superstar Soccer Pro 98/
+game/**/*
+game/**/.*
+disc/
+build/
+build-*/
+psxrecomp/recompiler/build-macos/
+saves/
+*.mcr
+dist/
+recompdata/
+*.bin
+*.cue
+*.iso
+*.chd
+*.img
+SCPH*.BIN
+bios/SCPH1001.BIN
+
+# Local packaging
+*.keystore
+*.jks
+build/release/saves/
+build/release/settings.toml
+build/release/input.ini
+build/release/keybinds.ini
+build/release/overlay_captures.json
+build/release/cache/
+__pycache__/

@@ -1,0 +1,16 @@
+.git
+disc
+game
+build
+build-*
+dist
+saves
+recompdata
+*.bin
+*.cue
+*.iso
+*.chd
+*.img
+*.keystore
+*.jks
+International Superstar Soccer Pro 98

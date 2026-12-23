@@ -1,0 +1,9 @@
+#!/bin/sh
+# Player-kit entry inside ISSPro98Recomp.app. The compiled game is built later
+# from the player's disc.
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+KIT=$(CDPATH= cd -- "$HERE/../Resources/kit" && pwd)
+export ISSPRO98_KIT="$KIT"
+export ISSPRO98_GUI=1
+exec /usr/bin/python3 "$KIT/packaging/player/launch.py" "$@"

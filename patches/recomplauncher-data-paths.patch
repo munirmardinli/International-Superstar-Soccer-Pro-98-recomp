@@ -1,0 +1,337 @@
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 7f5b0ef9..2af56020 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -282,6 +282,7 @@ static constexpr bool kLauncherNativeMouseCap = false;
+ #include <ws2tcpip.h>
+ #include <iphlpapi.h>
+ #include <windows.h>
++#include <direct.h>
+ #include <commdlg.h>
+ #include "psx_win_utf8.h"
+ #else
+@@ -3088,7 +3089,10 @@ static std::filesystem::path find_upward(std::filesystem::path start,
+ // authoritative source (independent of argv[0], which can be relative/bare and
+ // would otherwise get resolved against cwd by fs::absolute). $APPIMAGE and
+ // argv[0] are non-Windows / fallback sources only.
++static std::filesystem::path g_cached_exe_dir;
++
+ static std::filesystem::path exe_dir_from_argv(const char* argv0) {
++    if (!g_cached_exe_dir.empty()) return g_cached_exe_dir;
+     namespace fs = std::filesystem;
+     std::error_code ec;
+     fs::path exe_dir;
+@@ -3118,12 +3122,52 @@ static std::filesystem::path exe_dir_from_argv(const char* argv0) {
+     // Last-ditch only (should be unreachable on a normal launch); a bare "." so
+     // we never silently resolve against an unrelated cwd deeper in the tree.
+     if (exe_dir.empty()) exe_dir = fs::path(".");
++    g_cached_exe_dir = exe_dir;
+     return exe_dir;
+ }
+ 
++/* RecompLauncher keeps every file the game writes in RECOMPLAUNCHER_DATA.
++ * Release files (game.toml, BIOS, assets, bundled mods) stay beside the
++ * executable. Without that variable the writable root stays the executable
++ * directory, so a start outside the launcher is unchanged. */
++static std::filesystem::path recomp_launcher_data_dir() {
++    const char* data = std::getenv("RECOMPLAUNCHER_DATA");
++    if (!data || !data[0]) return {};
++    std::filesystem::path dir(data);
++    std::error_code ec;
++    std::filesystem::create_directories(dir, ec);
++    return dir;
++}
++
++static std::filesystem::path writable_root_from_argv(const char* argv0) {
++    const std::filesystem::path data = recomp_launcher_data_dir();
++    if (!data.empty()) return data;
++    return exe_dir_from_argv(argv0);
++}
++
++static std::filesystem::path settings_path_from_argv(const char* argv0) {
++    return writable_root_from_argv(argv0) / "settings.toml";
++}
++
++/* Copy the release's bundled mods into the launcher data folder once, so
++ * player mods and the shipped catalog share one folder the runtime reads. */
++static void seed_launcher_mods(const std::filesystem::path& exe_mods,
++                               const std::filesystem::path& data_mods) {
++    std::error_code ec;
++    std::filesystem::create_directories(data_mods, ec);
++    if (!std::filesystem::is_directory(exe_mods, ec)) return;
++    for (const auto& entry : std::filesystem::directory_iterator(exe_mods, ec)) {
++        const auto dest = data_mods / entry.path().filename();
++        if (std::filesystem::exists(dest, ec)) continue;
++        std::filesystem::copy(entry.path(), dest,
++                              std::filesystem::copy_options::recursive |
++                              std::filesystem::copy_options::skip_existing, ec);
++    }
++}
++
+ static void load_host_keymap(const char *argv0) {
+     namespace fs = std::filesystem;
+-    const fs::path config = exe_dir_from_argv(argv0) / "config.ini";
++    const fs::path config = writable_root_from_argv(argv0) / "config.ini";
+     std::error_code ec;
+     if (fs::is_regular_file(config, ec))
+         host_keymap_load(config.string().c_str());
+@@ -3196,7 +3240,7 @@ static std::filesystem::path resolve_existing_runtime_path(const char* requested
+ }
+ 
+ static std::filesystem::path sidecar_cfg_path(const char* argv0, const char* filename) {
+-    return exe_dir_from_argv(argv0) / filename;
++    return writable_root_from_argv(argv0) / filename;
+ }
+ 
+ /* Relative paths in settings.toml and the bios.cfg / disc.cfg sidecars are
+@@ -3207,7 +3251,7 @@ static std::filesystem::path sidecar_cfg_path(const char* argv0, const char* fil
+ static std::filesystem::path anchor_on_exe_dir(const char* argv0,
+                                                const std::filesystem::path& p) {
+     if (p.empty()) return p;
+-    return PSXRecompV4::host_resolve(exe_dir_from_argv(argv0), p);
++    return PSXRecompV4::host_resolve(writable_root_from_argv(argv0), p);
+ }
+ 
+ /* The same for a [memcard] value. A setup install keeps its cards one level
+@@ -3239,7 +3283,7 @@ static void write_cached_path(const char* argv0, const char* filename,
+     // read_cached_path anchors relative paths on the exe directory.
+     if (f.is_open())
+         f << PSXRecompV4::host_path_forward_slashes(
+-                 PSXRecompV4::relative_to_folder(path, exe_dir_from_argv(argv0))) << "\n";
++                 PSXRecompV4::relative_to_folder(path, writable_root_from_argv(argv0))) << "\n";
+ }
+ 
+ /* Nobody is at the screen: never block on a modal dialog or a file picker. */
+@@ -4048,6 +4092,8 @@ static bool resolve_match_session_bios_path(
+ // block) specifies one: the executable's directory (authoritative, never cwd —
+ // see exe_dir_from_argv), so saves always live next to the binary.
+ static std::filesystem::path default_memcard_dir(const char* argv0) {
++    const std::filesystem::path data = recomp_launcher_data_dir();
++    if (!data.empty()) return data / "saves";
+     return exe_dir_from_argv(argv0);
+ }
+ 
+@@ -6632,7 +6678,7 @@ static void load_input_config(const char* argv0) {
+     set_default_controller_mapping();
+ 
+     namespace fs = std::filesystem;
+-    fs::path config_path = exe_dir_from_argv(argv0) / "input.ini";
++    fs::path config_path = writable_root_from_argv(argv0) / "input.ini";
+     std::error_code ec;
+     if (!fs::exists(config_path, ec)) {
+         std::ofstream out(config_path, std::ios::binary);
+@@ -14054,7 +14100,7 @@ namespace {
+      * each was launched from, so the registry is anchored to the executable's
+      * directory rather than to the cwd. */
+     std::filesystem::path ae_np_lan_file() {
+-        const auto exe = exe_dir_from_argv(g_lnch_argv0 ? g_lnch_argv0 : "");
++        const auto exe = writable_root_from_argv(g_lnch_argv0 ? g_lnch_argv0 : "");
+         if (exe.empty()) return std::filesystem::current_path() / "netplay_lan_lobby.txt";
+         return exe / "netplay_lan_lobby.txt";
+     }
+@@ -16367,7 +16413,7 @@ namespace {
+      * auth host blank and every sign-in "could not reach the lobby server". */
+     static int ae_np_exe_dir_path(void*, const char* leaf, char* out, size_t cap) {
+         const std::string p =
+-            (exe_dir_from_argv(g_lnch_argv0 ? g_lnch_argv0 : "") / leaf).string();
++            (writable_root_from_argv(g_lnch_argv0 ? g_lnch_argv0 : "") / leaf).string();
+         if (p.size() + 1 > cap) return 0;
+         std::memcpy(out, p.c_str(), p.size() + 1);
+         return 1;
+@@ -19070,7 +19116,7 @@ namespace {
+     };
+ 
+     void ae_rui_set_sidecar_paths(const char* argv0) {
+-        const auto exe = exe_dir_from_argv(argv0 ? argv0 : "");
++        const auto exe = writable_root_from_argv(argv0 ? argv0 : "");
+         g_rui_keybinds_path = (exe / "keybinds.ini").string();
+         g_rui_config_ini_path = (exe / "config.ini").string();
+     }
+@@ -20023,7 +20069,7 @@ static void recomp_overlay_setup(const char* argv0, const std::string& title,
+     }
+ #endif
+     if (!p || g_ovl_on || !g_gl_active || g_headless || (e && *e == '0')) return;
+-    const std::filesystem::path dir = exe_dir_from_argv(argv0);
++    const std::filesystem::path dir = writable_root_from_argv(argv0);
+     g_ovl_name = title;
+     g_ovl_disc_path = disc;
+     g_ovl_lock_mode = lock_mode;
+@@ -20135,7 +20181,7 @@ static void host_pause_service(void) {
+     ovl_look_save();
+ #if defined(RECOMP_LAUNCHER)
+     if (have_ls) {
+-        const auto settings_path = exe_dir_from_argv(g_ovl_argv0.c_str()) / "settings.toml";
++        const auto settings_path = settings_path_from_argv(g_ovl_argv0.c_str());
+         auto settings = PSXRecompV4::load_user_settings(settings_path);
+         bool controls_changed = false;
+         for (int i = 0; i < PSX_MAX_PLAYERS && i < RECOMP_LAUNCHER_MAX_PLAYERS; ++i) {
+@@ -20195,7 +20241,7 @@ static void host_pause_service(void) {
+         if ((post.jogcon_force_feedback != 0) != (psx_jogcon_ffb_player_enabled() != 0)) {
+             psx_jogcon_ffb_set_player_enabled(post.jogcon_force_feedback);
+             const auto settings_path =
+-                exe_dir_from_argv(g_ovl_argv0.c_str()) / "settings.toml";
++                settings_path_from_argv(g_ovl_argv0.c_str());
+             PSXRecompV4::UserSettings us = PSXRecompV4::load_user_settings(settings_path);
+             us.jogcon_force_feedback = post.jogcon_force_feedback != 0;
+             us.has_jogcon_force_feedback = true;
+@@ -20365,6 +20411,9 @@ static const PsxRuntimeMenuHost kRuntimeMenuHost = {
+ };
+ 
+ int main(int argc, char** argv) {
++    /* Resolve the executable directory before any chdir. A relative argv[0]
++     * would otherwise follow the working directory. */
++    if (argc > 0) (void)exe_dir_from_argv(argv[0]);
+     psx_disc_warning_set("");
+     g_main_argc = argc;
+     g_main_argv = argv;
+@@ -20446,6 +20495,17 @@ int main(int argc, char** argv) {
+     /* Install crash handlers early so they catch issues during init too.
+      * Writes psx_last_run_report.json on signal/SEH/atexit/fail-fast. */
+     psx_crash_trace_install_handlers();
++    /* Crash reports and other cwd-relative files must not land beside the
++     * executable when RecompLauncher owns the data folder. */
++    if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && data[0]) {
++        std::error_code data_ec;
++        std::filesystem::create_directories(data, data_ec);
++#ifdef _WIN32
++        _chdir(data);
++#else
++        if (chdir(data) != 0) { /* keep the launcher's working directory */ }
++#endif
++    }
+     bios_phase_report_install();
+     g_fntrace_game_load_hook = dirty_ram_pc_table_game_load;
+ #if defined(RECOMP_LAUNCHER)
+@@ -21589,7 +21649,7 @@ int main(int argc, char** argv) {
+     bool has_netplay_player_name = false;
+     {
+         std::filesystem::path settings_path =
+-            exe_dir_from_argv(argv[0]) / "settings.toml";
++            settings_path_from_argv(argv[0]);
+ #if defined(RECOMP_LAUNCHER)
+ #if defined(PSX_HAS_GAME_THEME)
+         /* Loaded here, not only in the launcher, so --no-launcher keeps the
+@@ -21733,7 +21793,7 @@ int main(int argc, char** argv) {
+             bios_explicit = true;
+         }
+         if (us.has_disc_path && !disc_override_path) {
+-            resolved_disc = resolve_persisted_disc_path(us.disc_path, exe_dir_from_argv(argv[0]));
++            resolved_disc = resolve_persisted_disc_path(us.disc_path, writable_root_from_argv(argv[0]));
+             resolve_disc_neighbors(game_discs, resolved_disc);
+         }
+         /* Multi-disc precedence. [disc] selected is authoritative ONLY WHEN
+@@ -21946,7 +22006,7 @@ int main(int argc, char** argv) {
+     if (cli_memcard_dir) {
+         memcard_dir = std::filesystem::path(cli_memcard_dir);
+         if (memcard_dir.is_relative())
+-            memcard_dir = exe_dir_from_argv(argv[0]) / memcard_dir;
++            memcard_dir = writable_root_from_argv(argv[0]) / memcard_dir;
+         memcard_dir = memcard_dir.lexically_normal();
+         memcard1_path.clear();
+         memcard2_path.clear();
+@@ -21968,6 +22028,8 @@ int main(int argc, char** argv) {
+      * the launcher can introspect the real card files. The same default is used
+      * by the runtime below. */
+     if (memcard_dir.empty()) memcard_dir = default_memcard_dir(argv[0]);
++    if (!recomp_launcher_data_dir().empty() && memcard_dir.is_relative())
++        memcard_dir = recomp_launcher_data_dir() / memcard_dir;
+     if (!board_manifest_path.empty()) {
+         s_board_inputs=psx_board_get()->frontend;
+         const auto input_directory=memcard_dir/".inputs";
+@@ -22033,8 +22095,13 @@ int main(int argc, char** argv) {
+      * psx_mod_set_* callbacks — is inert until this runs. */
+     {
+         std::string mod_error;
++        std::filesystem::path mods_root = exe_dir_from_argv(argv[0]) / "mods";
++        if (!recomp_launcher_data_dir().empty()) {
++            mods_root = recomp_launcher_data_dir() / "mods";
++            seed_launcher_mods(exe_dir_from_argv(argv[0]) / "mods", mods_root);
++        }
+         if (!PSXRecompV4::mod_runtime_initialize(
+-                exe_dir_from_argv(argv[0]) / "mods", game_id,
++                mods_root, game_id,
+                 game_entry_pc, text_guard_exe_path, &mod_error)) {
+             std::fprintf(stderr, "psxrecomp: mods unavailable: %s\n",
+                          mod_error.c_str());
+@@ -22055,7 +22122,7 @@ int main(int argc, char** argv) {
+     std::exception_ptr overlay_init_exc;
+     auto run_deferred_overlay_init = [&]() {
+         PSXRecompV4::HostLaunchTimingScope timing(HOST_LAUNCH_OVERLAY_WORKER);
+-        std::filesystem::path exe_dir = exe_dir_from_argv(argv[0]);
++        std::filesystem::path exe_dir = writable_root_from_argv(argv[0]);
+         std::string cache_dir = (exe_dir / "cache").string();
+         std::filesystem::path captures_path =
+             resolve_overlay_capture_path(deferred_overlay_project_root, exe_dir, game_id);
+@@ -22176,7 +22243,7 @@ int main(int argc, char** argv) {
+                                            : "launcher first (no disc set up yet)");
+         }
+     }
+-    player_settings_configure(exe_dir_from_argv(argv[0])/"settings.toml",
++    player_settings_configure(settings_path_from_argv(argv[0]),
+         player_settings_baseline(fast_boot,bios_hle,bios_hle_keep_intro,resolved_audio_buffer_ms,memcard_dir));
+     player_settings_offer_devices(g_title_special_devices);
+     const bool want_launcher =
+@@ -22856,7 +22923,7 @@ int main(int argc, char** argv) {
+                     player_settings_merge(seed);
+                     PSXRecompV4::UserSettings save = seed;
+                     (void)PSXRecompV4::save_user_settings(
+-                        exe_dir_from_argv(argv[0]) / "settings.toml", save);
++                        settings_path_from_argv(argv[0]), save);
+                 }
+                 std::fprintf(stdout, "psxrecomp: launcher closed; exiting.\n");
+                 /* Not a refusal, but it ends before the first frame like one;
+@@ -23017,7 +23084,7 @@ int main(int argc, char** argv) {
+                     player_settings_merge(seed);
+                     PSXRecompV4::UserSettings save = seed;
+                     (void)PSXRecompV4::save_user_settings(
+-                        exe_dir_from_argv(argv[0]) / "settings.toml", save);
++                        settings_path_from_argv(argv[0]), save);
+                 }
+             }
+         }
+@@ -23251,7 +23318,7 @@ int main(int argc, char** argv) {
+     if (cli_memcard_dir) {
+         memcard_dir = std::filesystem::path(cli_memcard_dir);
+         if (memcard_dir.is_relative())
+-            memcard_dir = exe_dir_from_argv(argv[0]) / memcard_dir;
++            memcard_dir = writable_root_from_argv(argv[0]) / memcard_dir;
+         memcard_dir = memcard_dir.lexically_normal();
+         memcard1_path.clear();
+         memcard2_path.clear();
+@@ -23809,7 +23876,7 @@ session_reboot:
+             [](void) -> int { return cdrom_disc_selected(); });
+     }
+     disc_menu_session = { &selected_disc_index, &disc_path_str, &resolved_disc,
+-                          exe_dir_from_argv(argv[0]) / "settings.toml" };
++                          settings_path_from_argv(argv[0]) };
+     psx_disc_tray_set_host_hook([](void *ctx, int disc, const char *path) {
+         auto &session = *static_cast<DiscMenuSession*>(ctx);
+         if (s_replay_terminal_boundary)
+@@ -25540,7 +25607,7 @@ soft_return_lobby:
+              * the rest of settings.toml — merge into the on-disk file. */
+             {
+                 const auto settings_path =
+-                    exe_dir_from_argv(argv[0]) / "settings.toml";
++                    settings_path_from_argv(argv[0]);
+                 PSXRecompV4::UserSettings us =
+                     PSXRecompV4::load_user_settings(settings_path);
+                 apply_extra_player_settings(us,bios_hle_keep_intro,resolved_audio_buffer_ms);
+diff --git a/runtime/src/psx_keybinds.c b/runtime/src/psx_keybinds.c
+index 6995cdb1..72ca1841 100644
+--- a/runtime/src/psx_keybinds.c
++++ b/runtime/src/psx_keybinds.c
+@@ -244,6 +244,14 @@ static void derive_ini_path(const char *exe_path) {
+     } else {
+         dir[0] = '\0';
+     }
++    /* Under RecompLauncher, keybinds are player data, not a release file. */
++    {
++        const char *data = getenv("RECOMPLAUNCHER_DATA");
++        if (data && data[0]) {
++            snprintf(s_ini_path, sizeof(s_ini_path), "%s/keybinds.ini", data);
++            return;
++        }
++    }
+     snprintf(s_ini_path, sizeof(s_ini_path), "%skeybinds.ini", dir);
+ }
+ 

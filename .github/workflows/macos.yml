@@ -1,0 +1,52 @@
+# macOS only. No disc, no retail BIOS, and no generated game C.
+# This workflow builds the player kit. The first start builds the game from
+# the player's own cue. It does not publish the zip.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install schema checker
+        run: python3 -m pip install jsonschema
+
+      - name: Repository checks
+        env:
+          CHECK_SCHEMA: "1"
+        run: |
+          set -eu
+          python3 tools/check_repo.py
+          found="$(find . \( -path ./psxrecomp -o -path ./recomp-ui -o -path ./.git \) -prune -o \
+            -type f \( -iname '*.cue' -o -iname '*.iso' -o -iname '*.chd' -o -iname '*.img' \
+              -o -iname 'SLES_012.18' -o -iname 'SCPH*.BIN' \) -print)"
+          if [ -n "$found" ]; then
+            echo "a disc, boot executable, or retail BIOS is in the checkout:"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: Package the macOS player kit
+        run: python3 tools/release.py
