@@ -26,6 +26,13 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Require the engine checkouts
+        run: |
+          set -eu
+          test -f psxrecomp/psxrecomp_cli.py
+          test -f psxrecomp/recompiler/CMakeLists.txt
+          test -f recomp-ui/recomp_ui.cmake
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

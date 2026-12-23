@@ -26,6 +26,13 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Require the engine checkouts
+        run: |
+          set -eu
+          test -f psxrecomp/psxrecomp_cli.py
+          test -f psxrecomp/recompiler/CMakeLists.txt
+          test -f recomp-ui/recomp_ui.cmake
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -47,6 +54,13 @@ jobs:
             echo "$found"
             exit 1
           fi
+
+      - name: Build tools
+        run: |
+          set -eu
+          command -v cmake
+          command -v ninja || brew install ninja
+          command -v ninja
 
       - name: Package the macOS player kit
         run: python3 tools/release.py
