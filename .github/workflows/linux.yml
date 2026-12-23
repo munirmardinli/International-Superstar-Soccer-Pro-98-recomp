@@ -1,6 +1,7 @@
 # Linux only. No disc, no retail BIOS, and no generated game C.
 # This workflow builds the player kit. The first start builds the game from
-# the player's own cue. It does not publish the AppImage.
+# the player's own cue. The Release workflow publishes the AppImage after
+# Linux and macOS both succeed.
 name: Linux
 
 on:
@@ -103,3 +104,12 @@ jobs:
           image="dist/ISSPro98Recomp-v${version}-linux-x86_64.AppImage"
           python3 tools/player_kit.py smoke "$image"
           python3 tools/check_package.py "$image"
+
+      - name: Upload the Linux player kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            dist/ISSPro98Recomp-v*-linux-x86_64.AppImage
+            dist/ISSPro98Recomp-v*-linux-x86_64.AppImage.sha256
+          if-no-files-found: error

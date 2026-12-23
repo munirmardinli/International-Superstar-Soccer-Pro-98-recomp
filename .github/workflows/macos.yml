@@ -1,6 +1,7 @@
 # macOS only. No disc, no retail BIOS, and no generated game C.
 # This workflow builds the player kit. The first start builds the game from
-# the player's own cue. It does not publish the zip.
+# the player's own cue. The Release workflow publishes the zip and disk image
+# after Linux and macOS both succeed.
 name: macOS
 
 on:
@@ -77,3 +78,14 @@ jobs:
 
       - name: Package the macOS player kit
         run: python3 tools/release.py
+
+      - name: Upload the macOS player kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            dist/ISSPro98Recomp-v*-macos-*.zip
+            dist/ISSPro98Recomp-v*-macos-*.zip.sha256
+            dist/ISSPro98Recomp-v*-macos-*.dmg
+            dist/ISSPro98Recomp-v*-macos-*.dmg.sha256
+          if-no-files-found: error

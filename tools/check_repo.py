@@ -36,6 +36,7 @@ REQUIRED = (
     "docs/README.md",
     ".github/workflows/linux.yml",
     ".github/workflows/macos.yml",
+    ".github/workflows/release.yml",
     "psxrecomp/psxrecomp_cli.py",
     "psxrecomp/recompiler/CMakeLists.txt",
     "recomp-ui/recomp_ui.cmake",

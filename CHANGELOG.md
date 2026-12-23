@@ -6,7 +6,7 @@
 - RecompLauncher support. Under the launcher, saves and settings are kept in `recompdata` instead of beside the program.
 - Original window and desktop icon. The artwork does not use official cover art or league marks.
 - English handbook in `docs/` for playing, building from a legal dump, packaging, and continuing the port.
-- GitHub CI is `.github/workflows/linux.yml` and `.github/workflows/macos.yml`. They check the repository and build the player kit. They do not need a disc and do not publish the archives.
+- GitHub CI is `.github/workflows/linux.yml` and `.github/workflows/macos.yml`. They check the repository and build the player kit. They do not need a disc. After both succeed, `.github/workflows/release.yml` publishes the archives.
 - `recomplauncher.json` names the GitHub repository `munirmardinli/iss-pro-98-recomp`.
 - The GitHub release is `ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage`, `ISSPro98Recomp-v0.1.0-macos-arm64.dmg`, and `ISSPro98Recomp-v0.1.0-macos-arm64.zip`, each with a SHA-256 file. `./build-docker.sh` and `./build-macos.sh` pack them without a disc. The first start builds the game from the player's cue.
 - On macOS the first start uses Apple Clang. The Mac compiler pack has CMake, Ninja, and Python, and no compiler of its own.

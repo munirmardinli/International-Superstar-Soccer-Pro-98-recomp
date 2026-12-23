@@ -44,9 +44,11 @@ To publish, the repository needs a remote and `gh` signed in:
 
 `.github/workflows/linux.yml` and `.github/workflows/macos.yml` run on pushes to `main`, on tags `v*`, on pull requests, and on manual dispatch.
 
-It checks the repository: `CHANGELOG.md` must have the `VERSION`, no dump may be tracked, and `recomplauncher.json` must pass the schema. Then it builds the Linux player kit. That kit contains the translator, the compiler pack, and the sources. It contains no disc and no compiled game.
+They check the repository: `CHANGELOG.md` must have the `VERSION`, no dump may be tracked, and `recomplauncher.json` must pass the schema. Then they build the player kit. That kit contains the translator, the compiler pack, and the sources. It contains no disc and no compiled game.
 
-The workflow does not look for a disc, does not download one, and does not publish the AppImage. The first start reads the player's own cue and builds the game on that computer.
+When both of those runs succeed for the same commit on `main` or on a tag, `.github/workflows/release.yml` publishes `v<version>`. The release gets the Linux AppImage, the macOS zip, the macOS disk image, and a `.sha256` file for each archive. A pull request does not publish. You can also start Release yourself and pass the tag.
+
+The workflows do not look for a disc and do not download one. The first start reads the player's own cue and builds the game on that computer.
 
 Do not put a disc in the repository, in a secret file, or in the release.
 
