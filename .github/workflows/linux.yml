@@ -26,9 +26,22 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Require the engine checkouts
+      - name: Fetch the engine checkouts
         run: |
           set -eu
+          git submodule update --init --recursive || true
+          if [ ! -f psxrecomp/psxrecomp_cli.py ]; then
+            rm -rf psxrecomp
+            git clone --recursive https://github.com/RetroPortingToolKit/psxrecomp.git psxrecomp
+            git -C psxrecomp checkout 76458d969881cbfa5ca11c48be95687dfda04289
+            git -C psxrecomp submodule update --init --recursive
+          fi
+          if [ ! -f recomp-ui/recomp_ui.cmake ]; then
+            rm -rf recomp-ui
+            git clone --recursive https://github.com/RetroPortingToolKit/recomp-ui.git recomp-ui
+            git -C recomp-ui checkout ca9e30287f74ba1dd6da580dfe318e1f58284e2b
+            git -C recomp-ui submodule update --init --recursive
+          fi
           test -f psxrecomp/psxrecomp_cli.py
           test -f psxrecomp/recompiler/CMakeLists.txt
           test -f recomp-ui/recomp_ui.cmake
