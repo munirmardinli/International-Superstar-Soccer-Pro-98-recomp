@@ -100,13 +100,34 @@ def check_version(tag: str | None) -> str:
         r"ISSPro98Recomp-v([0-9]+\.[0-9]+\.[0-9]+(?:-(?!linux|macos|steamdeck|windows)[0-9A-Za-z.-]+)?)"
     )
     for relative in tracked_files():
-        if relative == "CHANGELOG.md" or relative.startswith(("psxrecomp/", "recomp-ui/")):
+        if relative in ("psxrecomp", "recomp-ui") or relative == "CHANGELOG.md" or relative.startswith(("psxrecomp/", "recomp-ui/")):
             continue
         text = (ROOT / relative).read_text(encoding="utf-8", errors="replace")
         for found in pinned.findall(text):
             if found != version:
                 fail(f"{relative} names version {found}, VERSION is {version}")
     return version
+
+
+def check_submodules() -> None:
+    pins = {}
+    for line in (ROOT / "framework_pins.txt").read_text(encoding="utf-8").splitlines():
+        name, commit = line.split()
+        pins[name] = commit
+    recorded = {}
+    for line in subprocess.check_output(["git", "ls-files", "-s", "psxrecomp", "recomp-ui"], cwd=ROOT, text=True).splitlines():
+        mode, commit, _stage, name = line.split()
+        if mode != "160000":
+            fail(f"{name} is not recorded as a submodule")
+        recorded[name] = commit
+    for name in ("psxrecomp", "recomp-ui"):
+        if name not in recorded:
+            fail(f"{name} is missing from the repository")
+        if recorded[name] != pins.get(name):
+            fail(f"{name} is {recorded[name]}, framework_pins.txt is {pins.get(name)}")
+        head = subprocess.check_output(["git", "-C", str(ROOT / name), "rev-parse", "HEAD"], text=True).strip()
+        if head != recorded[name]:
+            fail(f"{name} checkout is {head}, the repository records {recorded[name]}")
 
 
 def check_manifest() -> None:
@@ -141,6 +162,7 @@ def main() -> int:
         if not (ROOT / relative).is_file():
             fail(f"missing {relative}")
     check_tracked(tracked_files())
+    check_submodules()
     version = check_version(args.tag or None)
     check_manifest()
     print(f"repository checks passed for {version}")

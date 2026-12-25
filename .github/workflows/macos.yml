@@ -46,6 +46,8 @@ jobs:
           test -f psxrecomp/psxrecomp_cli.py
           test -f psxrecomp/recompiler/CMakeLists.txt
           test -f recomp-ui/recomp_ui.cmake
+          test "$(git -C psxrecomp rev-parse HEAD)" = "$(awk '$1=="psxrecomp"{print $2}' framework_pins.txt)"
+          test "$(git -C recomp-ui rev-parse HEAD)" = "$(awk '$1=="recomp-ui"{print $2}' framework_pins.txt)"
 
       - uses: actions/setup-python@v7
         with:
