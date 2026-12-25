@@ -144,7 +144,7 @@ def download_toolchain(cache: Path) -> Path:
     archive = cache / archive_name
     if archive.is_file() and archive.stat().st_size == expected:
         return archive
-    print(f"Downloading {archive_name}", flush=True)
+    print(f"Downloading {archive_name}", file=sys.stderr, flush=True)
     tmp = archive.with_suffix(".part")
     url = (
         "https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/"
@@ -181,7 +181,7 @@ def vendor_libwebp(kit: Path) -> None:
     cache = ROOT / "build" / "player-kit" / LIBWEBP_ARCHIVE
     cache.parent.mkdir(parents=True, exist_ok=True)
     if not cache.is_file() or hashlib.sha256(cache.read_bytes()).hexdigest() != LIBWEBP_SHA256:
-        print(f"Downloading {LIBWEBP_ARCHIVE}", flush=True)
+        print(f"Downloading {LIBWEBP_ARCHIVE}", file=sys.stderr, flush=True)
         partial = cache.with_suffix(".part")
         urllib.request.urlretrieve(LIBWEBP_URL, partial)
         digest = hashlib.sha256(partial.read_bytes()).hexdigest()
@@ -385,14 +385,23 @@ def package_macos(toolchain: Path) -> None:
         image = out / f"{PACKAGE}-v{ver}-macos-{arch}.dmg"
         if image.exists():
             image.unlink()
-        subprocess.check_call([
-            "hdiutil", "create",
-            "-volname", "ISS Pro 98",
-            "-srcfolder", str(stage),
-            "-ov",
-            "-format", "UDZO",
-            str(image),
-        ])
+        created = False
+        for attempt in range(1, 6):
+            result = subprocess.run([
+                "hdiutil", "create",
+                "-volname", "ISS Pro 98",
+                "-srcfolder", str(stage),
+                "-ov",
+                "-format", "UDZO",
+                str(image),
+            ])
+            if result.returncode == 0:
+                created = True
+                break
+            print(f"hdiutil create failed ({attempt}/5)", file=sys.stderr, flush=True)
+            subprocess.run(["sleep", "2"], check=False)
+        if not created:
+            fail(f"could not create {image.name}")
         write_sha256(image)
         print(archive)
         print(archive.with_name(archive.name + ".sha256"))

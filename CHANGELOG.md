@@ -3,7 +3,7 @@
 ## 0.1.2
 
 - The Linux player kit is the Steam Deck build `ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage`. The first start uses the compiler pack inside the kit. It does not install packages on SteamOS. The libwebp archive is in the kit, so that build stays offline.
-- GitHub CI for this kit is `.github/workflows/steamdeck.yml`. It builds the translator with the same compiler pack and does not install system packages.
+- GitHub CI for this kit is `.github/workflows/steamdeck.yml`. It builds the translator with the same compiler pack and does not install system packages. The pack clang is used in that same step, because Ubuntu's clang 14 cannot compile the translator.
 - The local Docker builder is gone. GitHub packs the Steam Deck AppImage. On a Mac, `./build-macos.sh` packs the macOS kit.
 
 ## 0.1.1
