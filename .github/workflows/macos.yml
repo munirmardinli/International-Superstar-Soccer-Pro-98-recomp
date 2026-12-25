@@ -80,7 +80,7 @@ jobs:
         run: python3 tools/release.py
 
       - name: Upload the macOS player kit
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-macos
           path: |
