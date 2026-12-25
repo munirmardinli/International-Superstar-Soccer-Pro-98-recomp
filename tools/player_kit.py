@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Pack the Linux or macOS player kit. GitHub builds this without a disc.
+"""Pack the Steam Deck or macOS player kit. GitHub builds this without a disc.
 
 The kit contains the translator, the compiler pack, and the sources needed
 to build the game. The player's own cue stays on their computer.
 
   python3 tools/player_kit.py package
-  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage
-  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v0.1.0-macos-arm64.zip
+  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
+  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v0.1.2-macos-arm64.zip
 """
 from __future__ import annotations
 
@@ -164,6 +164,34 @@ def write_sha256(archive: Path) -> Path:
     return sidecar
 
 
+LIBWEBP_ARCHIVE = "libwebp-4fa21912338357f89e4fd51cf2368325b59e9bd9.tar.gz"
+LIBWEBP_SHA256 = "923f3382a47a2af185c3240c954cf004428b237bd7317413a95146d01eb4b94b"
+LIBWEBP_URL = (
+    "https://codeload.github.com/webmproject/libwebp/tar.gz/"
+    "4fa21912338357f89e4fd51cf2368325b59e9bd9"
+)
+
+
+def vendor_libwebp(kit: Path) -> None:
+    """Keep the Deck build offline. SteamOS cannot install libwebp headers."""
+    destination = kit / "psxrecomp" / "third_party" / LIBWEBP_ARCHIVE
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_file() and hashlib.sha256(destination.read_bytes()).hexdigest() == LIBWEBP_SHA256:
+        return
+    cache = ROOT / "build" / "player-kit" / LIBWEBP_ARCHIVE
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if not cache.is_file() or hashlib.sha256(cache.read_bytes()).hexdigest() != LIBWEBP_SHA256:
+        print(f"Downloading {LIBWEBP_ARCHIVE}", flush=True)
+        partial = cache.with_suffix(".part")
+        urllib.request.urlretrieve(LIBWEBP_URL, partial)
+        digest = hashlib.sha256(partial.read_bytes()).hexdigest()
+        if digest != LIBWEBP_SHA256:
+            partial.unlink(missing_ok=True)
+            fail(f"libwebp archive hash mismatch: {digest}")
+        partial.replace(cache)
+    shutil.copy2(cache, destination)
+
+
 def apply_data_patch(kit: Path) -> None:
     subprocess.check_call(
         [
@@ -190,6 +218,7 @@ def stage_kit(stage: Path, toolchain: Path) -> Path:
             copy_item(src, kit / name)
     strip_disc(kit / "game.toml")
     apply_data_patch(kit)
+    vendor_libwebp(kit)
     emitters = kit / "psxrecomp" / "recompiler" / "build"
     emitters.mkdir(parents=True, exist_ok=True)
     for name in ("psxrecomp-game", "psxrecomp-bios"):
@@ -277,6 +306,7 @@ def stage_macos_app(stage: Path, toolchain: Path) -> Path:
             copy_item(src, kit / name)
     strip_disc(kit / "game.toml")
     apply_data_patch(kit)
+    vendor_libwebp(kit)
     emitters = kit / "psxrecomp" / "recompiler" / "build"
     emitters.mkdir(parents=True, exist_ok=True)
     for name in ("psxrecomp-game", "psxrecomp-bios"):
@@ -316,17 +346,17 @@ def package_linux(toolchain: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="iss98-kit-") as tmp:
         stage = Path(tmp) / f"{EXE}.AppDir"
         stage_kit(stage, toolchain)
-        folder = out / f"{PACKAGE}-v{ver}-linux"
+        folder = out / f"{PACKAGE}-v{ver}-steamdeck"
         if folder.exists():
             shutil.rmtree(folder)
         shutil.copytree(stage, folder, symlinks=True)
-        tarball = out / f"{PACKAGE}-v{ver}-linux-x86_64.tar.xz"
+        tarball = out / f"{PACKAGE}-v{ver}-steamdeck-x86_64.tar.xz"
         if tarball.exists():
             tarball.unlink()
         with tarfile.open(tarball, "w:xz") as tar:
             tar.add(folder, arcname=folder.name)
         write_sha256(tarball)
-        image = out / f"{PACKAGE}-v{ver}-linux-x86_64.AppImage"
+        image = out / f"{PACKAGE}-v{ver}-steamdeck-x86_64.AppImage"
         if image.exists():
             image.unlink()
         env = os.environ.copy()
@@ -403,20 +433,8 @@ def smoke_tree(archive: Path, root: Path) -> None:
                     env={**os.environ, "APPIMAGE_EXTRACT_AND_RUN": "1"},
                     stdout=subprocess.DEVNULL,
                 )
-            except OSError:
-                subprocess.check_call(
-                    [
-                        "docker", "run", "--rm", "--platform", "linux/amd64",
-                        "-v", f"{archive.parent.resolve()}:/dist:ro",
-                        "-v", f"{root.resolve()}:/out",
-                        "-w", "/out",
-                        "-e", "APPIMAGE_EXTRACT_AND_RUN=1",
-                        "iss-pro-98-linux-builder",
-                        "bash", "-lc",
-                        f"cp '/dist/{archive.name}' /tmp/app.AppImage && chmod +x /tmp/app.AppImage && /tmp/app.AppImage --appimage-extract",
-                    ],
-                    stdout=subprocess.DEVNULL,
-                )
+            except OSError as exc:
+                fail(f"smoke this AppImage on Linux: {archive.name}: {exc}")
             tree = root / "squashfs-root"
         elif archive.suffix == ".zip":
             subprocess.check_call(["ditto", "-x", "-k", str(archive), str(root)])
@@ -451,6 +469,7 @@ def smoke_tree(archive: Path, root: Path) -> None:
             kit / "psxrecomp" / "runtime" / "include" / "build_manifest.h",
             kit / "psxrecomp" / "tools" / "build_provenance.py",
             kit / "tools" / "apply_data_patch.py",
+            kit / "psxrecomp" / "third_party" / LIBWEBP_ARCHIVE,
         ):
             if not needed.is_file():
                 fail(f"package is missing {needed.relative_to(kit)}")

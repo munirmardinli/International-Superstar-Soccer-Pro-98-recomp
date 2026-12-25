@@ -10,7 +10,7 @@ The icon is original artwork: a ball, a gold rim, and the year 98 on a green pit
 | `assets/icon.png` | Preview, 512 pixels |
 | `assets/psxrecomp.png` | Window icon. The runtime looks for exactly this name under `assets/` beside the program. |
 | `assets/psxrecomp.ico` | Program icon. `title.toml` points `icon` at this file. |
-| `assets/ISSPro98Recomp.png` | Linux desktop file and AppImage |
+| `assets/ISSPro98Recomp.png` | Steam Deck desktop file and AppImage |
 
 `title.toml` also sets `cover` to `assets/psxrecomp.png`, so the game's launcher shows the same image.
 
@@ -20,7 +20,7 @@ The icon is original artwork: a ball, a gold rim, and the year 98 on a green pit
 python3 tools/make_icon.py
 ```
 
-Then build again with `./build-docker.sh`, so the Linux package picks up `assets/psxrecomp.png`.
+Then pack again, so the Steam Deck package picks up `assets/psxrecomp.png`.
 
 The generated image files belong in the repository. The disc does not.
 

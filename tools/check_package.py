@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify a packaged release archive and its SHA-256 sidecar.
 
-  python3 tools/check_package.py dist/ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage
+  python3 tools/check_package.py dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
 """
 from __future__ import annotations
 
@@ -35,25 +35,8 @@ def extract_appimage(archive: Path, tmp: str) -> None:
             check=True,
             stdout=subprocess.DEVNULL,
         )
-        return
-    except OSError:
-        pass
-    # Check the AppImage in the Linux builder when this machine cannot run it.
-    image = "iss-pro-98-linux-builder"
-    subprocess.run(
-        [
-            "docker", "run", "--rm", "--platform", "linux/amd64",
-            "-v", f"{archive.parent.resolve()}:/dist:ro",
-            "-v", f"{Path(tmp).resolve()}:/out",
-            "-w", "/out",
-            "-e", "APPIMAGE_EXTRACT_AND_RUN=1",
-            image,
-            "bash", "-lc",
-            f"cp '/dist/{archive.name}' /tmp/app.AppImage && chmod +x /tmp/app.AppImage && /tmp/app.AppImage --appimage-extract",
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
+    except OSError as exc:
+        fail(f"check this AppImage on Linux: {archive.name}: {exc}")
 
 
 def appimage_members(archive: Path) -> list[str]:

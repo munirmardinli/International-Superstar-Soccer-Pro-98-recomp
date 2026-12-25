@@ -34,7 +34,7 @@ REQUIRED = (
     "packaging/linux/ISSPro98Recomp",
     "packaging/macos/ISSPro98Recomp",
     "docs/README.md",
-    ".github/workflows/linux.yml",
+    ".github/workflows/steamdeck.yml",
     ".github/workflows/macos.yml",
     ".github/workflows/release.yml",
     "psxrecomp/psxrecomp_cli.py",
@@ -94,7 +94,7 @@ def check_manifest() -> None:
     programs = manifest.get("start", {}).get("program", [])
     for needed in (
         "ISSPro98Recomp.app",
-        "ISSPro98Recomp-linux-x86_64.AppImage",
+        "ISSPro98Recomp-steamdeck-x86_64.AppImage",
         "ISSPro98Recomp",
     ):
 

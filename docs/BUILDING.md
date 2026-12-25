@@ -2,7 +2,7 @@
 
 The build does not take a disc. The repository does not contain the game, and the build does not put a disc into Git.
 
-The player build is the Linux x86-64 player kit and the macOS player kit. Build Linux with Docker, and macOS on a Mac, from the scripts in the project root.
+The player build is the Steam Deck player kit and the macOS player kit. GitHub packs the Steam Deck AppImage. On a Mac, pack the macOS kit with `./build-macos.sh`.
 
 ## Get the source
 
@@ -25,25 +25,7 @@ This working copy has no remote yet. If you already have the folder, only check 
 
 ## Tools
 
-Python 3.11 or newer, CMake 3.20 or newer, Ninja, and a C/C++ compiler. The Linux image uses Ubuntu 24.04, because the build scripts need `tomllib`.
-
-**Linux, Debian or Ubuntu**
-
-```sh
-sudo apt install build-essential cmake ninja-build python3 pkg-config
-```
-
-More packages may be required if SDL3 is not already on the system. PSXRecomp downloads a pinned SDL3 when the system does not provide a suitable one. Details are in `psxrecomp/docs/BUILDING.md`.
-
-**Linux, in Docker**
-
-Docker builds the Linux x86-64 player kit. The image contains the compiler only. No disc is mounted.
-
-```sh
-./build-docker.sh
-```
-
-The script writes the Linux archives into `dist/`. Add `--publish` to upload the archives already in `dist/` to the GitHub release.
+Python 3.11 or newer. The Steam Deck already has `python3`. The first start on SteamOS uses the compiler pack inside the kit: CMake, Ninja, Clang, Python, and SDL3. That start installs no packages.
 
 **macOS**
 
@@ -53,29 +35,13 @@ On a Mac, with CMake, Ninja, and the Xcode command-line tools:
 ./build-macos.sh
 ```
 
-The script writes the macOS zip into `dist/`. No disc is used.
+The script writes the macOS zip and disk image into `dist/`. No disc is used.
 
-## Build
+## Steam Deck
 
-From the project root, on Linux or in Docker:
+`.github/workflows/steamdeck.yml` packs `dist/ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. That run needs no disc. The kit contains the translator, the compiler pack, and the sources.
 
-```sh
-./build-docker.sh
-```
-
-On a Mac:
-
-```sh
-./build-macos.sh
-```
-
-Inside the Linux image, that command:
-
-1. Builds the Linux translator.
-2. Packs the translator, the compiler pack, and the sources into the AppImage.
-3. Checks that the package asks for the player's cue and contains no disc.
-
-The package does not open a `.cue`, `.bin`, CHD, or ISO. The first start builds the game from the player's own copy.
+The package does not open a `.cue`, `.bin`, CHD, or ISO. The first start builds the game from the player's own copy, with the compiler pack, and it stays offline for libwebp because that archive is already in the kit.
 
 The first package run takes a while, because it downloads the compiler pack. Later runs are shorter if `build/player-kit/` stays in place.
 
@@ -83,12 +49,10 @@ The first package run takes a while, because it downloads the compiler pack. Lat
 
 Only if you want to compile the retail path yourself do you need your own `SCPH-1001`. That is a developer step, not part of the release.
 
-That developer path is not the player release. The player build stays `./build-docker.sh`.
-
 ## Start after the build
 
 ```sh
-./dist/ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage --disc "International Superstar Soccer Pro 98/International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
+./dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage --disc "International Superstar Soccer Pro 98/International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
 ```
 
 The first start builds the game from that cue. Later starts play it.

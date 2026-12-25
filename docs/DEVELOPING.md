@@ -14,7 +14,7 @@ To follow the same path for another PS1 game, start from your own disc and `pyth
 | `src/hooks/` | Your own C or C++ hooks, once any are needed |
 | `patches/recomplauncher-data-paths.patch` | Data folder for RecompLauncher |
 | `recomplauncher.json` | Contract with RecompLauncher |
-| `packaging/` | Release package and Linux desktop file |
+| `packaging/` | Release package and Steam Deck desktop file |
 | `assets/` | Original icon |
 | `tools/make_icon.py` | Regenerates the icon |
 | `docs/` | This handbook |
@@ -88,17 +88,17 @@ These points are the bar, not a claim about the current build:
 
 ## What already ran on this build
 
-Filled in after the Linux Docker build: see the listing request and the end of the current work.
+Filled in after the Steam Deck package and the listing request: see the end of the current work.
 
 ## What is not checked yet
 
 - A full match played by hand, past the menu
 - CHD and ISO as a player start
 - The RecompLauncher interface itself
-- Steam Deck
+- A first start on a Steam Deck
 - Netplay
 
-Do not extend the workflow so that it downloads a disc. The workflow builds and deploys the Linux builder image. The game build still needs the disc on the runner, and the disc stays off GitHub.
+Do not extend the workflow so that it downloads a disc. The workflow packs the player kit. The game build still needs the player's own disc, and the disc stays off GitHub.
 
 ## Bring another game to the same state
 

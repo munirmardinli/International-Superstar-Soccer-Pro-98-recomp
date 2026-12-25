@@ -8,7 +8,7 @@ The launcher inside the game is a different thing. `recomp-ui` has its own start
 
 ## Manifest
 
-`recomplauncher.json` lives in the project root, in the Linux release, and in the macOS zip.
+`recomplauncher.json` lives in the project root, in the Steam Deck release, and in the macOS zip.
 
 Important fields:
 
@@ -16,7 +16,7 @@ Important fields:
 - Accepted extensions: `cue`, `chd`, `iso`, `bin`, `img`, `car`.
 - Check: id `SLES-01218`, ISO 9660 name `SLES_012.18`.
 - Europe dump hint: track size `392798112`, CRC32 `bc17731f`.
-- `start.program` looks, in order, for `ISSPro98Recomp.app`, the Linux AppImage, and the bare program name. An `.AppImage` entry matches the AppImage under the name the release used.
+- `start.program` looks, in order, for `ISSPro98Recomp.app`, the Steam Deck AppImage, and the bare program name. An `.AppImage` entry matches the AppImage under the name the release used.
 - Prepare: `--prepare --disc {input:game}`. Done when `{data}/prepared.txt` exists.
 - Arguments: `--disc {input:game} --no-launcher --memcard-dir {data}/saves`
 - Settings live in `{data}/settings.toml`.

@@ -7,9 +7,9 @@ The project documentation is in English. That is the language of RecompLauncher,
 | Page | Contents |
 | --- | --- |
 | [Playing](PLAYING.md) | Start a release, choose a disc, save, controls |
-| [Building](BUILDING.md) | Tools, your own disc, the Linux Docker build, and the macOS build |
+| [Building](BUILDING.md) | Tools, your own disc, the Steam Deck kit, and the macOS build |
 | [Packaging](PACKAGING.md) | Portable releases with no game files |
-| [Releasing](RELEASING.md) | Version tag, checksums, GitHub release, Linux CI without a disc |
+| [Releasing](RELEASING.md) | Version tag, checksums, GitHub release, Steam Deck CI without a disc |
 | [RecompLauncher](RECOMPLAUNCHER.md) | Manifest, data folder, what the launcher starts |
 | [Developing](DEVELOPING.md) | Project layout, seeds, hooks, tests, known gaps |
 | [Icon](ICON.md) | Rebuild and wire the original icon |

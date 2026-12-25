@@ -1,7 +1,7 @@
 # macOS only. No disc, no retail BIOS, and no generated game C.
 # This workflow builds the player kit. The first start builds the game from
 # the player's own cue. The Release workflow publishes the zip and disk image
-# after Linux and macOS both succeed.
+# after Steam Deck and macOS both succeed.
 name: macOS
 
 on:

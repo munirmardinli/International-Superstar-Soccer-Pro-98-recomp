@@ -28,14 +28,13 @@ Saves and settings stay next to the program, except under RecompLauncher, which 
 
 ## Build
 
-The Linux and macOS builds do not take a disc. Do not commit a dump or the generated C. The first start builds the game from your own cue.
+The Steam Deck and macOS builds do not take a disc. Do not commit a dump or the generated C. The first start builds the game from your own cue.
 
 ```sh
 git submodule update --init --recursive
-./build-docker.sh
 ./build-macos.sh
 ```
 
-GitHub CI is `.github/workflows/linux.yml` and `.github/workflows/macos.yml`: they check the repository and build the player kit, and they never need a disc. The player release is the versioned Linux AppImage and the macOS zip. Players choose their own copy in RecompLauncher. See [docs/RELEASING.md](docs/RELEASING.md) and [docs/BUILDING.md](docs/BUILDING.md).
+GitHub CI is `.github/workflows/steamdeck.yml` and `.github/workflows/macos.yml`: they check the repository and build the player kit, and they never need a disc. The Steam Deck AppImage is packed by the Steam Deck workflow. The first start on SteamOS uses the compiler pack inside that kit and installs no packages. The player release is the versioned Steam Deck AppImage and the macOS zip. Players choose their own copy in RecompLauncher. See [docs/RELEASING.md](docs/RELEASING.md) and [docs/BUILDING.md](docs/BUILDING.md).
 
 `patches/recomplauncher-data-paths.patch` is applied on configure when it is missing. Only when `RECOMPLAUNCHER_DATA` is set, settings, saves, mods, caches, and logs are written there. A start without that variable keeps the usual folders next to the program.

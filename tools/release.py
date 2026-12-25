@@ -39,8 +39,8 @@ def host_package_names() -> list[str]:
             f"ISSPro98Recomp-v{ver}-macos-{arch}.zip",
         ]
     return [
-        f"ISSPro98Recomp-v{ver}-linux-x86_64.AppImage",
-        f"ISSPro98Recomp-v{ver}-linux-x86_64.tar.xz",
+        f"ISSPro98Recomp-v{ver}-steamdeck-x86_64.AppImage",
+        f"ISSPro98Recomp-v{ver}-steamdeck-x86_64.tar.xz",
     ]
 
 

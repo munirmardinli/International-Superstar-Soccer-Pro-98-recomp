@@ -1,7 +1,13 @@
 #!/bin/sh
-# Player-kit entry. The compiled game is built later from the player's disc.
+# Player-kit entry for the Steam Deck AppImage. The compiled game is built
+# later from the player's disc. SteamOS already has python3. This script does
+# not install packages.
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 KIT=$(CDPATH= cd -- "$HERE/../kit" && pwd)
 export ISSPRO98_KIT="$KIT"
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "Steam Deck needs the python3 that SteamOS already includes." >&2
+    exit 1
+fi
 exec python3 "$KIT/packaging/player/launch.py" "$@"

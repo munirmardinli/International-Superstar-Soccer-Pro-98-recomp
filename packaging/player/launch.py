@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start or prepare ISS Pro '98 from the Linux or macOS player kit.
+"""Start or prepare ISS Pro '98 from the Steam Deck or macOS player kit.
 
 The kit has no disc and no compiled game. Prepare reads the player's own
 cue, generates the game on this computer, and writes the program under the
@@ -259,6 +259,11 @@ def prepare(disc: str) -> Path:
     env["CC"] = str(cc)
     env["CXX"] = str(cxx)
     env["RETCOMM_TOOLCHAIN_DIR"] = str(toolchain)
+    env["PSXRECOMP_TOOLCHAIN_DIR"] = str(toolchain)
+    # Steam Deck cannot install packages. The kit already carries the compiler,
+    # CMake, Ninja, Python, SDL3, and the libwebp archive.
+    env["PSX_DEPS_OFFLINE"] = "1"
+    env["CMAKE_GENERATOR"] = "Ninja"
     print("Building the game from your disc. This runs once.", flush=True)
     command = [
         str(python),
@@ -270,6 +275,9 @@ def prepare(disc: str) -> Path:
         "release",
         "--disc",
         str(disc_path.resolve()),
+        "--cmake-arg=-DCMAKE_C_COMPILER=" + str(cc),
+        "--cmake-arg=-DCMAKE_CXX_COMPILER=" + str(cxx),
+        "--cmake-arg=-DCMAKE_MAKE_PROGRAM=" + str(toolchain / "bin" / "ninja"),
     ]
     result = subprocess.run(command, cwd=kit, env=env)
     if result.returncode != 0:

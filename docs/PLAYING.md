@@ -5,7 +5,7 @@ This program is a native recompilation of **International Superstar Soccer Pro '
 ## What you need
 
 - Your own disc, or your own image of this Europe release.
-- A Linux release, or a build you made yourself. See [Building](BUILDING.md).
+- A Steam Deck release, or a build you made yourself. See [Building](BUILDING.md).
 - No retail BIOS. OpenBIOS is included.
 
 Other regions and later games are not this title. The launcher checks the id `SLES-01218` and the boot file `SLES_012.18`.
@@ -32,15 +32,15 @@ A different dump may or may not boot. For further work, start with this exact Eu
 
 `--disc=path` does not work. The option and the path are two arguments: `--disc`, then the path. `--game` points at `game.toml`, not at the disc.
 
-## Linux
+## Steam Deck
 
-The Linux release is `ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage`. GitHub builds it without a disc. The first start builds the game from your own cue.
+The Steam Deck release is `ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage`. GitHub builds it without a disc. The first start builds the game from your own cue. SteamOS already has `python3`. That start uses the compiler pack inside the kit and installs no packages.
 
 Make the AppImage executable, then start it with your cue:
 
 ```sh
-chmod +x ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage
-./ISSPro98Recomp-v0.1.0-linux-x86_64.AppImage --disc "/path/to/your.cue"
+chmod +x ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
+./ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage --disc "/path/to/your.cue"
 ```
 
 ## macOS

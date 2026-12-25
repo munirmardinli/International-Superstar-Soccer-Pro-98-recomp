@@ -150,7 +150,7 @@ def main() -> int:
     parser.add_argument("--out-dir", default="dist")
     args = parser.parse_args()
     if platform.system() != "Linux" or platform.machine().lower() not in {"x86_64", "amd64"}:
-        raise SystemExit("package the Linux release with ./build-docker.sh")
+        raise SystemExit("package the Steam Deck release on Linux x86-64")
     build_dir = (ROOT / args.build_dir).resolve()
     out_dir = (ROOT / args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- The Linux player kit is the Steam Deck build `ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage`. The first start uses the compiler pack inside the kit. It does not install packages on SteamOS. The libwebp archive is in the kit, so that build stays offline.
+- GitHub CI for this kit is `.github/workflows/steamdeck.yml`. It builds the translator with the same compiler pack and does not install system packages.
+- The local Docker builder is gone. GitHub packs the Steam Deck AppImage. On a Mac, `./build-macos.sh` packs the macOS kit.
+
 ## 0.1.1
+
 
 - The first Linux start can build the game on a Steam Deck. The kit already contains the RecompLauncher data paths, and the build applies them with Python. It does not need git, and it does not call `git apply` with an absolute engine path.
 
