@@ -4,7 +4,7 @@
 
 - Linux and Steam Deck keep OpenBIOS beside the executable when the game is started from the AppImage. The first start no longer looks for `bios/openbios.bin` next to the AppImage file.
 - The game module compiled with tcc records a non-executable stack. TinyCC 0.9.27 leaves that header out, and current Linux then refuses to load the module.
-- The Linux and Steam Deck install translates the disc with the translators already in the package. It does not look for cmake.
+- The Linux and Steam Deck install translates the disc with the translators already in the package. It does not rebuild them, including on a computer that already has cmake.
 - The repository records the `psxrecomp` and `recomp-ui` submodules at the commits in `framework_pins.txt`.
 
 ## 0.1.0

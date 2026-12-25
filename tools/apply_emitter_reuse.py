@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Use the translators already in the package when cmake or ninja is absent.
+"""Use the translators already built into the Linux package.
 
 The framework rebuilds psxrecomp-game whenever the recompiler sources are
-present. The Linux package includes those sources and the built translators,
-and it includes no cmake. A player install must run the bundled translators.
+present. The player package ships those sources and the built translators,
+and it leaves out the recompiler tests. A rebuild on the player computer
+therefore stops in CMake, even when cmake is installed. The install must
+run the translators that are already in the package.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ ORIGINAL = """        if not have_sources:
                 pass
 """
 
-REUSE = """        if not have_sources:
+PREVIOUS = """        if not have_sources:
             try:
                 game, bios = find_emitters(project_root)
                 progress.log(f"Emitters ready: {game}, {bios}")
@@ -40,6 +42,25 @@ REUSE = """        if not have_sources:
                 return game, bios
 """
 
+REUSE = """        if not have_sources:
+            try:
+                game, bios = find_emitters(project_root)
+                progress.log(f"Emitters ready: {game}, {bios}")
+                return game, bios
+            except FileNotFoundError:
+                pass
+        elif have_sources:
+            # ISS player package: the translators are already built.
+            try:
+                game, bios = find_emitters(project_root)
+            except FileNotFoundError:
+                game = None
+                bios = None
+            if game is not None:
+                progress.log(f"Emitters ready: {game}, {bios}")
+                return game, bios
+"""
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -48,6 +69,9 @@ def main() -> None:
     path = args.engine / "psxrecomp_cli.py"
     text = path.read_text(encoding="utf-8")
     if REUSE in text:
+        return
+    if PREVIOUS in text:
+        path.write_text(text.replace(PREVIOUS, REUSE, 1), encoding="utf-8")
         return
     if ORIGINAL not in text:
         raise SystemExit(f"{path} no longer has the emitter check")

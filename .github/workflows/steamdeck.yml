@@ -31,19 +31,7 @@ jobs:
       - name: Fetch the engine checkouts
         run: |
           set -eu
-          git submodule update --init --recursive || true
-          if [ ! -f psxrecomp/psxrecomp_cli.py ]; then
-            rm -rf psxrecomp
-            git clone --recursive https://github.com/RetroPortingToolKit/psxrecomp.git psxrecomp
-            git -C psxrecomp checkout 76458d969881cbfa5ca11c48be95687dfda04289
-            git -C psxrecomp submodule update --init --recursive
-          fi
-          if [ ! -f recomp-ui/recomp_ui.cmake ]; then
-            rm -rf recomp-ui
-            git clone --recursive https://github.com/RetroPortingToolKit/recomp-ui.git recomp-ui
-            git -C recomp-ui checkout ca9e30287f74ba1dd6da580dfe318e1f58284e2b
-            git -C recomp-ui submodule update --init --recursive
-          fi
+          git submodule update --init --recursive
           test -f psxrecomp/psxrecomp_cli.py
           test -f psxrecomp/recompiler/CMakeLists.txt
           test -f recomp-ui/recomp_ui.cmake
@@ -137,6 +125,9 @@ jobs:
           ln -s "$(command -v python3)" build/emitter-smoke/bin/python3
           PATH="$PWD/build/emitter-smoke/bin" python3 \
             build/emitter-smoke/squashfs-root/psxrecomp/psxrecomp_cli.py ensure-emitters \
+            --project-root build/emitter-smoke/squashfs-root --no-download
+          # A computer that already has cmake must still use the packaged translators.
+          python3 build/emitter-smoke/squashfs-root/psxrecomp/psxrecomp_cli.py ensure-emitters \
             --project-root build/emitter-smoke/squashfs-root --no-download
 
       - name: Upload the Steam Deck player kit
