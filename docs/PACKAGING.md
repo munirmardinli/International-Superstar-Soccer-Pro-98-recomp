@@ -23,8 +23,8 @@ The script stops if it finds a disc file, a file named `SCPH...`, `settings.toml
 A Steam Deck build produces the AppImage, and a tarball of the same folder:
 
 ```text
-dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
-dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.tar.xz
+dist/ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage
+dist/ISSPro98Recomp-v<version>-steamdeck-x86_64.tar.xz
 ```
 
 The AppImage is the Steam Deck file on the GitHub release. The desktop file is `packaging/linux/ISSPro98Recomp.desktop`. The icon beside it is named `ISSPro98Recomp.png`.
@@ -36,8 +36,8 @@ The first start uses the compiler pack in the kit. It installs no packages on St
 A macOS build produces:
 
 ```text
-dist/ISSPro98Recomp-v0.1.2-macos-arm64.zip
-dist/ISSPro98Recomp-v0.1.2-macos-arm64.dmg
+dist/ISSPro98Recomp-v<version>-macos-arm64.zip
+dist/ISSPro98Recomp-v<version>-macos-arm64.dmg
 ```
 
 The zip holds `ISSPro98Recomp.app` and `recomplauncher.json`.
@@ -54,7 +54,7 @@ The unpacked release must not contain:
 - memory cards, `settings.toml`, `disc.cfg`
 
 ```sh
-python3 tools/check_package.py dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
+python3 tools/check_package.py "dist/ISSPro98Recomp-v$(python3 tools/version.py)-steamdeck-x86_64.AppImage"
 ```
 
 Check the AppImage on Linux, where that program can run.
@@ -71,4 +71,4 @@ GitHub CI and the release workflow are described in [Releasing](RELEASING.md).
 
 ## Version
 
-The version is in `VERSION`. It is currently `0.1.2`. Change that number and add the matching `CHANGELOG.md` section, then rebuild and package again. Packaging writes that version into `START_HERE.txt`.
+The version is only in `VERSION`. `python3 tools/version.py` prints it. Packaging, the workflows, and the player kit read that file. Change that number and add the matching `CHANGELOG.md` section, then rebuild and package again. Packaging writes that version into `START_HERE.txt`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify a packaged release archive and its SHA-256 sidecar.
 
-  python3 tools/check_package.py dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
+  python3 tools/check_package.py dist/ISSPro98Recomp-v$(python3 tools/version.py)-steamdeck-x86_64.AppImage
 """
 from __future__ import annotations
 

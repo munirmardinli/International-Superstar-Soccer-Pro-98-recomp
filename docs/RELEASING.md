@@ -6,9 +6,9 @@ The player build does not take a disc. A disc is not stored in Git, not uploaded
 
 ## Version
 
-1. Set `VERSION` to the new version, for example `0.1.2`.
-2. Add a `## 0.1.2` section to `CHANGELOG.md`.
-3. The tag is `v` plus that version: `v0.1.2`.
+1. Set `VERSION` to the new version. That file is the only place the number is written.
+2. Add a `##` section to `CHANGELOG.md` with the same number.
+3. The tag is `v` plus `python3 tools/version.py`.
 
 `packaging/package_release.py` writes the version into `START_HERE.txt`. You do not edit that file by hand for a version bump.
 

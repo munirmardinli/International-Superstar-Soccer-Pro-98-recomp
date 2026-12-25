@@ -15,16 +15,15 @@ import platform
 import shutil
 import stat
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from version import version
 EXE = "ISSPro98Recomp"
 FORBIDDEN_SUFFIXES = {".cue", ".bin", ".iso", ".chd", ".img", ".mcd", ".mcr"}
-
-
-def version() -> str:
-    return (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 
 def copy_tree(src: Path, dst: Path) -> None:

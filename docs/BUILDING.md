@@ -52,7 +52,7 @@ Only if you want to compile the retail path yourself do you need your own `SCPH-
 ## Start after the build
 
 ```sh
-./dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage --disc "International Superstar Soccer Pro 98/International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
+./dist/ISSPro98Recomp-v$(python3 tools/version.py)-steamdeck-x86_64.AppImage --disc "International Superstar Soccer Pro 98/International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
 ```
 
 The first start builds the game from that cue. Later starts play it.

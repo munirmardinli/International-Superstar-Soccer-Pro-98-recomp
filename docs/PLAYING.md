@@ -34,21 +34,29 @@ A different dump may or may not boot. For further work, start with this exact Eu
 
 ## Steam Deck
 
-The Steam Deck release is `ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage`. GitHub builds it without a disc. The first start builds the game from your own cue. SteamOS already has `python3`. That start uses the compiler pack inside the kit and installs no packages.
+The Steam Deck release is `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. `<version>` is the number in `VERSION`. GitHub builds it without a disc. The first start asks for your cue and builds the game from it. SteamOS already has `python3` and `kdialog`. That start uses the compiler pack inside the kit and installs no packages.
 
-Make the AppImage executable, then start it with your cue:
+Make the AppImage executable, then open it:
 
 ```sh
-chmod +x ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
-./ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage --disc "/path/to/your.cue"
+version="$(python3 tools/version.py)"
+chmod +x "ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage"
+"./ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage"
+```
+
+You can also pass the cue:
+
+```sh
+"./ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage" --disc "/path/to/your.cue"
 ```
 
 ## macOS
 
-The macOS release is `ISSPro98Recomp-v0.1.0-macos-arm64.dmg` on Apple Silicon. Open the disk image, then open `ISSPro98Recomp.app`. The first start asks for your cue and builds the game from it. That build uses Apple Clang from the Xcode Command Line Tools.
+The macOS release is `ISSPro98Recomp-v<version>-macos-arm64.dmg` on Apple Silicon. `<version>` is the number in `VERSION`. Open the disk image, then open `ISSPro98Recomp.app`. The first start asks for your cue and builds the game from it. That build uses Apple Clang from the Xcode Command Line Tools.
 
 ```sh
-open ISSPro98Recomp-v0.1.0-macos-arm64.dmg
+version="$(python3 tools/version.py)"
+open "ISSPro98Recomp-v${version}-macos-arm64.dmg"
 ```
 
 ## RecompLauncher

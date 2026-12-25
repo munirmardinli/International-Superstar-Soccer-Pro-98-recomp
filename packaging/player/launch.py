@@ -19,19 +19,126 @@ KIT = Path(os.environ["ISSPRO98_KIT"]).resolve()
 EXE = "ISSPro98Recomp"
 
 
+PROGRESS = {"dbus": ""}
+
+
+def qdbus_bin() -> str:
+    for name in ("qdbus", "qdbus6", "qdbus-qt6"):
+        found = shutil.which(name)
+        if found:
+            return found
+    bundled = Path("/usr/lib/qt6/bin/qdbus")
+    if bundled.is_file() and os.access(bundled, os.X_OK):
+        return str(bundled)
+    return ""
+
+
+def graphical() -> bool:
+    if os.environ.get("RECOMPLAUNCHER") == "1" or "--prepare" in sys.argv[1:]:
+        return False
+    if os.environ.get("ISSPRO98_GUI") == "1":
+        return True
+    return sys.platform != "darwin" and bool(
+        os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    )
+
+
+def show_message(message: str) -> None:
+    text = message.replace("wrong-input\n", "")
+    if sys.platform == "darwin":
+        show_mac_message(text)
+        return
+    if shutil.which("kdialog"):
+        subprocess.run(
+            ["kdialog", "--title", "ISS Pro '98", "--error", text],
+            check=False,
+        )
+        return
+    if shutil.which("zenity"):
+        subprocess.run(
+            ["zenity", "--error", "--title", "ISS Pro '98", "--text", text],
+            check=False,
+        )
+
+
 def fail(message: str, code: int = 1) -> None:
     print(message, file=sys.stderr, flush=True)
-    if launched_from_app() and "--prepare" not in sys.argv[1:]:
-        show_mac_message(message.replace("wrong-input\n", ""))
+    close_progress()
+    if graphical():
+        show_message(message)
     raise SystemExit(code)
 
 
-def progress(value: float) -> None:
-    print(f"{value:.2f}", flush=True)
+def progress(value: float, label: str = "") -> None:
+    print(f"progress {value:.2f} {label}".rstrip(), flush=True)
+    dbus = PROGRESS["dbus"]
+    tool = qdbus_bin()
+    if not dbus or not tool:
+        return
+    subprocess.run(
+        [tool, dbus, "Set", "", "value", str(int(value * 100))],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if label:
+        subprocess.run(
+            [tool, dbus, "setLabelText", label],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+
+def close_progress() -> None:
+    dbus = PROGRESS["dbus"]
+    PROGRESS["dbus"] = ""
+    tool = qdbus_bin()
+    if dbus and tool:
+        subprocess.run(
+            [tool, dbus, "close"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+
+def start_progress() -> None:
+    if not graphical() or not shutil.which("kdialog") or not qdbus_bin():
+        if graphical() and shutil.which("kdialog"):
+            subprocess.Popen(
+                [
+                    "kdialog",
+                    "--title",
+                    "ISS Pro '98",
+                    "--passivepopup",
+                    "Building the game from your disc. This runs once.",
+                    "8",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        return
+    result = subprocess.run(
+        [
+            "kdialog",
+            "--title",
+            "ISS Pro '98",
+            "--progressbar",
+            "Building the game from your disc. This runs once.",
+            "100",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    PROGRESS["dbus"] = result.stdout.strip()
 
 
 def version() -> str:
-    return (KIT / "VERSION").read_text(encoding="utf-8").strip()
+    sys.path.insert(0, str(KIT / "tools"))
+    from version import version as read_version
+    return read_version()
 
 
 def data_dir() -> Path:
@@ -44,10 +151,6 @@ def data_dir() -> Path:
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "iss-pro-98-recomp"
     return Path.home() / ".local" / "share" / "iss-pro-98-recomp"
-
-
-def launched_from_app() -> bool:
-    return sys.platform == "darwin" and os.environ.get("ISSPRO98_GUI") == "1"
 
 
 def show_mac_message(message: str) -> None:
@@ -68,20 +171,55 @@ def json_string(message: str) -> str:
 
 
 def choose_disc() -> str:
-    if sys.platform != "darwin":
-        return ""
-    result = subprocess.run(
-        [
-            "osascript",
-            "-e",
-            'POSIX path of (choose file with prompt "Choose your International Superstar Soccer Pro \'98 cue, CHD, or ISO")',
-        ],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return ""
-    return result.stdout.strip()
+    prompt = "Choose your International Superstar Soccer Pro '98 cue, CHD, or ISO"
+    if sys.platform == "darwin":
+        result = subprocess.run(
+            [
+                "osascript",
+                "-e",
+                f'POSIX path of (choose file with prompt "{prompt}")',
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            return ""
+        return result.stdout.strip()
+    start = str(Path.home())
+    if shutil.which("kdialog"):
+        result = subprocess.run(
+            [
+                "kdialog",
+                "--title",
+                "ISS Pro '98",
+                "--getopenfilename",
+                start,
+                "*.cue *.chd *.iso *.bin *.img *.car|Disc image",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            return ""
+        return result.stdout.strip()
+    if shutil.which("zenity"):
+        result = subprocess.run(
+            [
+                "zenity",
+                "--file-selection",
+                "--title",
+                prompt,
+                "--file-filter",
+                "Disc image | *.cue *.chd *.iso *.bin *.img *.car",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            return ""
+        return result.stdout.strip()
+    fail("No file dialog is available. Start the AppImage with --disc and your cue.")
+    return ""
 
 
 def disc_from_args(args: list[str]) -> str:
@@ -245,12 +383,13 @@ def prepare(disc: str) -> Path:
         fail(f"wrong-input\nDisc not found: {disc}")
     data = data_dir()
     data.mkdir(parents=True, exist_ok=True)
-    progress(0.05)
+    start_progress()
+    progress(0.05, "Copying the player kit")
     kit = data / "kit"
     copy_kit(kit)
-    progress(0.15)
+    progress(0.15, "Unpacking the compiler pack")
     toolchain = unpack_toolchain(data)
-    progress(0.25)
+    progress(0.25, "Building the game")
     python = pack_python(toolchain)
     cc, cxx = compiler_paths(toolchain)
     env = os.environ.copy()
@@ -287,7 +426,8 @@ def prepare(disc: str) -> Path:
         fail(f"missing built program: {binary}")
     binary.chmod(0o755)
     (data / "prepared.txt").write_text(version() + "\n", encoding="utf-8")
-    progress(1.0)
+    progress(1.0, "Ready")
+    close_progress()
     return binary
 
 
@@ -313,7 +453,7 @@ def main() -> int:
     prepare_only = "--prepare" in args
     disc = disc_from_args(args)
     data = data_dir()
-    if not disc and not prepare_only and not is_prepared(data) and launched_from_app():
+    if not disc and not prepare_only and not is_prepared(data) and graphical():
         disc = choose_disc()
         if not disc:
             fail("No disc chosen.")

@@ -18,15 +18,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from version import version
 
 
 def run(argv: list[str]) -> None:
     print("+ " + " ".join(argv), flush=True)
     subprocess.run(argv, cwd=ROOT, check=True)
-
-
-def version() -> str:
-    return (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 
 def host_package_names() -> list[str]:

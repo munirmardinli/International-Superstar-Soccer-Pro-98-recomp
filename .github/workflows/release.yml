@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag, e.g. v0.1.2
+        description: Release tag. Leave empty to use v plus the number in VERSION
         required: false
         default: ""
   workflow_run:
@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          version="$(tr -d '[:space:]' < VERSION)"
+          version="$(python3 tools/version.py)"
           tag="${{ inputs.tag }}"
           if [ -z "$tag" ]; then
             tag="v${version}"
@@ -108,10 +108,12 @@ jobs:
           case "$version" in
             *-*) prerelease=true ;;
           esac
+          sha="${{ github.event.workflow_run.head_sha || github.sha }}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "$tag" --notes-file "$notes" --prerelease="$prerelease"
+            gh release edit "$tag" --title "$tag" --notes-file "$notes" --prerelease="$prerelease" --target "$sha"
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" -f sha="$sha" -F force=true
           else
-            gh release create "$tag" --target "${{ github.event.workflow_run.head_sha || github.sha }}" \
+            gh release create "$tag" --target "$sha" \
               --title "$tag" --notes-file "$notes" --prerelease="$prerelease"
           fi
           gh release upload "$tag" \
@@ -119,5 +121,19 @@ jobs:
             "$macos_zip" "${macos_zip}.sha256" \
             "$macos_dmg" "${macos_dmg}.sha256" \
             --clobber
+          keep="
+          $(basename "$steamdeck")
+          $(basename "$steamdeck").sha256
+          $(basename "$macos_zip")
+          $(basename "$macos_zip").sha256
+          $(basename "$macos_dmg")
+          $(basename "$macos_dmg").sha256
+          "
+          gh release view "$tag" --json assets --jq '.assets[].name' | while IFS= read -r name; do
+            case "$keep" in
+              *"$name"*) ;;
+              *) gh release delete-asset "$tag" "$name" --yes ;;
+            esac
+          done
           echo "release $tag updated"
           gh release view "$tag" --json assets --jq '.assets[].name'

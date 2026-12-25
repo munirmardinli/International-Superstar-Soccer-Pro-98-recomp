@@ -30,6 +30,7 @@ REQUIRED = (
     "assets/psxrecomp.ico",
     "packaging/package_release.py",
     "tools/player_kit.py",
+    "tools/version.py",
     "packaging/player/launch.py",
     "packaging/linux/ISSPro98Recomp",
     "packaging/macos/ISSPro98Recomp",
@@ -74,7 +75,9 @@ def check_tracked(paths: list[str]) -> None:
 
 
 def check_version(tag: str | None) -> str:
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    sys.path.insert(0, str(ROOT / "tools"))
+    from version import version as read_version
+    version = read_version()
     if not VERSION_RE.fullmatch(version):
         fail(f"VERSION is not a release version: {version}")
     if tag:
@@ -84,6 +87,16 @@ def check_version(tag: str | None) -> str:
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     if f"## {version}" not in changelog:
         fail(f"CHANGELOG.md has no section for {version}")
+    if (ROOT / ".env").is_file():
+        fail("the release version belongs in VERSION")
+    pinned = re.compile(r"ISSPro98Recomp-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)")
+    for relative in tracked_files():
+        if relative == "CHANGELOG.md" or relative.startswith(("psxrecomp/", "recomp-ui/")):
+            continue
+        text = (ROOT / relative).read_text(encoding="utf-8", errors="replace")
+        for found in pinned.findall(text):
+            if found != version:
+                fail(f"{relative} names version {found}, VERSION is {version}")
     return version
 
 

@@ -16,7 +16,7 @@ Please list this recomp:
 - Original release: Europe, SLES-01218
 - Repository: https://github.com/munirmardinli/iss-pro-98-recomp
 - Systems: Steam Deck and macOS
-- Release files: `ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage`, `ISSPro98Recomp-v0.1.2-macos-arm64.zip`
+- Release files: `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`, `ISSPro98Recomp-v<version>-macos-arm64.zip`. `<version>` is the number in `VERSION`.
 - Toolchain: PSXRecomp
 - Player copy: own dump of SLES-01218. BIN/CUE (the `.cue`, with both audio tracks beside it), CHD, or ISO
 - BIOS: OpenBIOS is bundled. No retail BIOS and no disc are in the release
@@ -32,7 +32,7 @@ Thank you.
 ## Before you send it
 
 1. Create the public GitHub repository `munirmardinli/iss-pro-98-recomp` and push this project, including the submodules. Do not push the disc, extracted `SLES_012.18`, generated C, or a retail BIOS.
-2. Let GitHub CI pack the Steam Deck AppImage (`steamdeck.yml`) and pack the macOS zip with `./build-macos.sh` or `macos.yml`, then publish `v0.1.2` with those archives and their `.sha256` files. The build and GitHub CI do not need a disc. The first start builds the game from the player's cue. The Steam Deck start installs no packages.
+2. Let GitHub CI pack the Steam Deck AppImage (`steamdeck.yml`) and pack the macOS zip with `./build-macos.sh` or `macos.yml`, then publish `v` plus the number in `VERSION` with those archives and their `.sha256` files. The build and GitHub CI do not need a disc. The first start builds the game from the player's cue. The Steam Deck start installs no packages.
 3. Confirm the AppImage contains `recomplauncher.json` at the AppDir root, and the macOS zip contains `recomplauncher.json` beside `ISSPro98Recomp.app`.
 4. If the repository name is different, change `repo` in `recomplauncher.json` before the release.
 

@@ -5,8 +5,8 @@ The kit contains the translator, the compiler pack, and the sources needed
 to build the game. The player's own cue stays on their computer.
 
   python3 tools/player_kit.py package
-  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v0.1.2-steamdeck-x86_64.AppImage
-  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v0.1.2-macos-arm64.zip
+  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v$(python3 tools/version.py)-steamdeck-x86_64.AppImage
+  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v$(python3 tools/version.py)-macos-arm64.zip
 """
 from __future__ import annotations
 
@@ -25,6 +25,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from version import version
 EXE = "ISSPro98Recomp"
 PACKAGE = "ISSPro98Recomp"
 TOOLCHAIN_TAG = "v1.0.14"
@@ -51,10 +53,6 @@ COPY_NAMES = (
     "recomp-ui",
 )
 SKIP_DIR_NAMES = {".git", "build", "dist", "disc", "__pycache__", ".cache"}
-
-
-def version() -> str:
-    return (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 
 def fail(message: str) -> None:
