@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   steamdeck:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
