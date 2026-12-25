@@ -54,6 +54,17 @@ if [ -t 1 ]; then B=$'\e[1m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; C=$'\e[36m'
 else B=""; R=""; G=""; Y=""; C=""; N=""; fi
 exec > >(tee "$LOG") 2>&1
 export PYTHONUNBUFFERED=1
+# The package ships the translators. Without cmake the framework would still
+# try to rebuild them, because the recompiler sources are in the package.
+if [ -f "$ROOT/tools/apply_emitter_reuse.py" ] && [ -f "$ROOT/psxrecomp/psxrecomp_cli.py" ]; then
+  PY_PATCH="$(command -v python3 || true)"
+  if [ -z "$PY_PATCH" ] && [ -x "$ROOT/build-release/overlay_toolchain/python/bin/python3" ]; then
+    PY_PATCH="$ROOT/build-release/overlay_toolchain/python/bin/python3"
+  fi
+  if [ -n "$PY_PATCH" ]; then
+    "$PY_PATCH" "$ROOT/tools/apply_emitter_reuse.py" --engine "$ROOT/psxrecomp"
+  fi
+fi
 
 ETAPA="start"
 step() { ETAPA="$1"; printf '\n%s==> %s%s\n' "$C$B" "$1" "$N"; }

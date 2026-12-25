@@ -127,6 +127,15 @@ jobs:
           image="dist/ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage"
           python3 tools/player_kit.py smoke "$image"
           python3 tools/check_package.py "$image"
+          # The player computer has no cmake. The packaged translators must be used as they are.
+          rm -rf build/emitter-smoke
+          mkdir -p build/emitter-smoke/bin
+          chmod +x "$image"
+          (cd build/emitter-smoke && APPIMAGE_EXTRACT_AND_RUN=1 "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
+          ln -s "$(command -v python3)" build/emitter-smoke/bin/python3
+          PATH="$PWD/build/emitter-smoke/bin" python3 \
+            build/emitter-smoke/squashfs-root/psxrecomp/psxrecomp_cli.py ensure-emitters \
+            --project-root build/emitter-smoke/squashfs-root --no-download
 
       - name: Upload the Steam Deck player kit
         uses: actions/upload-artifact@v4

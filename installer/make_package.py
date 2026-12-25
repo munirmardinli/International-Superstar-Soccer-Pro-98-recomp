@@ -202,6 +202,10 @@ def main() -> None:
         die("usage: python3 installer/make_package.py <output.AppImage> --executavel linux")
     if len(args) != 1 or not args[0].endswith(".AppImage"):
         die("the Linux package is an .AppImage")
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "apply_emitter_reuse.py"), "--engine", str(ROOT / "psxrecomp")],
+        check=True,
+    )
     out = Path(args[0]).resolve()
     for sub in ("psxrecomp/psxrecomp_cli.py", "recomp-ui/recomp_ui.cmake"):
         if not (ROOT / sub).is_file():

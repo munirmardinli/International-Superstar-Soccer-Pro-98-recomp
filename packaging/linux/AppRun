@@ -35,6 +35,15 @@ if [ "$DEST" != "$HERE" ]; then
     && [ -x "$DEST/build-release/ISSPro98Recomp" ]; then
     need_copy=0
   fi
+  # A new AppImage can keep the same version and still replace the installer.
+  if [ "$need_copy" = 0 ] && [ -f "$HERE/setup.sh" ] \
+    && ! cmp -s "$HERE/setup.sh" "$DEST/setup.sh"; then
+    need_copy=1
+  fi
+  if [ "$need_copy" = 0 ] && [ -f "$HERE/psxrecomp/psxrecomp_cli.py" ] \
+    && ! cmp -s "$HERE/psxrecomp/psxrecomp_cli.py" "$DEST/psxrecomp/psxrecomp_cli.py"; then
+    need_copy=1
+  fi
   if [ "$need_copy" = 1 ]; then
     copy_package
   fi
