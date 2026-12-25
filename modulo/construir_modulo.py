@@ -126,31 +126,24 @@ def sem_pilha_executavel(caminho: str) -> None:
     if dados[:4] != b"\x7fELF" or dados[5] != 1 or len(dados) < 64:
         return
     if dados[4] == 2:
-        largo, phoff_at, shoff_at = 8, 32, 40
-        phentsize_at, phnum_at, shentsize_at, shnum_at = 54, 56, 58, 60
+        largo, phoff_at = 8, 32
+        phentsize_at, phnum_at = 54, 56
         flags_at, offset_at, filesz_at, memsz_at, align_at = 4, 8, 32, 40, 48
-        sh_offset_at = 24
     elif dados[4] == 1:
-        largo, phoff_at, shoff_at = 4, 28, 32
-        phentsize_at, phnum_at, shentsize_at, shnum_at = 42, 44, 46, 48
+        largo, phoff_at = 4, 28
+        phentsize_at, phnum_at = 42, 44
         flags_at, offset_at, filesz_at, memsz_at, align_at = 24, 4, 16, 20, 28
-        sh_offset_at = 16
     else:
         return
     phoff = _u(dados, phoff_at, largo)
-    shoff = _u(dados, shoff_at, largo)
     phentsize = _u(dados, phentsize_at, 2)
     phnum = _u(dados, phnum_at, 2)
-    shentsize = _u(dados, shentsize_at, 2)
-    shnum = _u(dados, shnum_at, 2)
     if phentsize < align_at + largo or phnum == 0 or phnum == 0xFFFF:
         return
     if phoff + phnum * phentsize > len(dados):
         return
-    pt_load = 1
     pt_gnu_stack = 0x6474E551
     pf_r, pf_w, pf_x = 4, 2, 1
-    tabela_fim = phoff + phnum * phentsize
     pilha = None
     for index in range(phnum):
         off = phoff + index * phentsize
@@ -165,66 +158,32 @@ def sem_pilha_executavel(caminho: str) -> None:
                 handle.write(dados)
         return
 
+    # Keep every PT_LOAD where tcc placed it. tcc aligns those segments to
+    # 2 MB, so inserting bytes beside the old headers makes the loader reject
+    # the file. The program headers are read from e_phoff, which may point at
+    # the copy appended below.
     cabeca = bytearray(phentsize)
     _por_u(cabeca, 0, 4, pt_gnu_stack)
     _por_u(cabeca, flags_at, 4, pf_r | pf_w)
     _por_u(cabeca, align_at, largo, 16)
-
-    inicios = []
-    if shoff >= tabela_fim:
-        inicios.append(shoff)
-    if shentsize and shnum and shoff + shnum * shentsize <= len(dados):
-        for index in range(1, shnum):
-            off = shoff + index * shentsize
-            inicio = _u(dados, off + sh_offset_at, largo)
-            if inicio >= tabela_fim:
-                inicios.append(inicio)
+    passo = 8 if largo == 8 else 4
+    while len(dados) % passo:
+        dados.append(0)
+    novo_phoff = len(dados)
+    tabela = bytearray(dados[phoff:phoff + phnum * phentsize])
+    pt_phdr = 6
     for index in range(phnum):
-        off = phoff + index * phentsize
-        inicio = _u(dados, off + offset_at, largo)
-        if inicio >= tabela_fim and _u(dados, off + filesz_at, largo):
-            inicios.append(inicio)
-    proximo = min(inicios) if inicios else len(dados)
-    folga = proximo - tabela_fim
-
-    if folga >= phentsize:
-        dados[tabela_fim:tabela_fim + phentsize] = cabeca
-    else:
-        dados[tabela_fim:tabela_fim] = cabeca
-        delta = phentsize
-        if shoff >= tabela_fim:
-            shoff += delta
-            _por_u(dados, shoff_at, largo, shoff)
-        if phoff >= tabela_fim:
-            phoff += delta
-            _por_u(dados, phoff_at, largo, phoff)
-        tabela_fim += delta
-        for index in range(phnum):
-            off = phoff + index * phentsize
-            inicio = _u(dados, off + offset_at, largo)
-            if inicio >= tabela_fim - delta:
-                _por_u(dados, off + offset_at, largo, inicio + delta)
-        if shentsize and shnum and shoff + shnum * shentsize <= len(dados):
-            for index in range(1, shnum):
-                off = shoff + index * shentsize
-                inicio = _u(dados, off + sh_offset_at, largo)
-                if inicio >= tabela_fim - delta:
-                    _por_u(dados, off + sh_offset_at, largo, inicio + delta)
-
-    _por_u(dados, phnum_at, 2, phnum + 1)
-    novo_fim = phoff + (phnum + 1) * phentsize
-    for index in range(phnum):
-        off = phoff + index * phentsize
-        if _u(dados, off, 4) != pt_load:
+        off = index * phentsize
+        if _u(tabela, off, 4) != pt_phdr:
             continue
-        inicio = _u(dados, off + offset_at, largo)
-        filesz = _u(dados, off + filesz_at, largo)
-        if inicio <= phoff and inicio + filesz < novo_fim and inicio + filesz >= phoff:
-            falta = novo_fim - (inicio + filesz)
-            _por_u(dados, off + filesz_at, largo, filesz + falta)
-            memsz = _u(dados, off + memsz_at, largo)
-            if memsz < filesz + falta:
-                _por_u(dados, off + memsz_at, largo, filesz + falta)
+        _por_u(tabela, off + offset_at, largo, novo_phoff)
+        tamanho = (phnum + 1) * phentsize
+        _por_u(tabela, off + filesz_at, largo, tamanho)
+        _por_u(tabela, off + memsz_at, largo, tamanho)
+    dados.extend(tabela)
+    dados.extend(cabeca)
+    _por_u(dados, phoff_at, largo, novo_phoff)
+    _por_u(dados, phnum_at, 2, phnum + 1)
     with open(caminho, "wb") as handle:
         handle.write(dados)
 
