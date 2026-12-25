@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Pack the Steam Deck or macOS player kit. GitHub builds this without a disc.
+"""Pack the macOS player kit. GitHub builds this without a disc.
 
 The kit contains the translator, the compiler pack, and the sources needed
 to build the game. The player's own cue stays on their computer.
+Linux and Steam Deck use installer/make_package.py.
 
   python3 tools/player_kit.py package
-  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v$(python3 tools/version.py)-steamdeck-x86_64.AppImage
-  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v$(python3 tools/version.py)-macos-arm64.zip
+  python3 tools/player_kit.py smoke dist/ISSPro98Recomp-v$(python3 tools/version.py)-macos-arm64.dmg
 """
 from __future__ import annotations
 
@@ -153,13 +153,6 @@ def download_toolchain(cache: Path) -> Path:
         fail(f"unexpected compiler pack size: {tmp.stat().st_size}")
     tmp.replace(archive)
     return archive
-
-
-def write_sha256(archive: Path) -> Path:
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    sidecar = archive.with_name(archive.name + ".sha256")
-    sidecar.write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
-    return sidecar
 
 
 LIBWEBP_ARCHIVE = "libwebp-4fa21912338357f89e4fd51cf2368325b59e9bd9.tar.gz"
@@ -335,35 +328,7 @@ def stage_macos_app(stage: Path, toolchain: Path) -> Path:
 
 
 def package_linux(toolchain: Path) -> None:
-    appimagetool = shutil.which("appimagetool")
-    if not appimagetool:
-        fail("appimagetool not found")
-    out = ROOT / "dist"
-    out.mkdir(parents=True, exist_ok=True)
-    ver = version()
-    with tempfile.TemporaryDirectory(prefix="iss98-kit-") as tmp:
-        stage = Path(tmp) / f"{EXE}.AppDir"
-        stage_kit(stage, toolchain)
-        folder = out / f"{PACKAGE}-v{ver}-steamdeck"
-        if folder.exists():
-            shutil.rmtree(folder)
-        shutil.copytree(stage, folder, symlinks=True)
-        tarball = out / f"{PACKAGE}-v{ver}-steamdeck-x86_64.tar.xz"
-        if tarball.exists():
-            tarball.unlink()
-        with tarfile.open(tarball, "w:xz") as tar:
-            tar.add(folder, arcname=folder.name)
-        write_sha256(tarball)
-        image = out / f"{PACKAGE}-v{ver}-steamdeck-x86_64.AppImage"
-        if image.exists():
-            image.unlink()
-        env = os.environ.copy()
-        env["ARCH"] = "x86_64"
-        subprocess.check_call([appimagetool, str(stage), str(image)], env=env)
-        image.chmod(image.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-        write_sha256(image)
-        print(image)
-        print(image.with_name(image.name + ".sha256"))
+    fail("Linux and Steam Deck use installer/make_package.py.")
 
 
 def package_macos(toolchain: Path) -> None:
@@ -375,11 +340,6 @@ def package_macos(toolchain: Path) -> None:
         stage = Path(tmp) / f"{PACKAGE}-v{ver}-macos-{arch}"
         app = stage_macos_app(stage, toolchain)
         subprocess.check_call(["codesign", "-s", "-", "--force", "--deep", str(app)])
-        archive = out / f"{PACKAGE}-v{ver}-macos-{arch}.zip"
-        if archive.exists():
-            archive.unlink()
-        subprocess.check_call(["ditto", "-c", "-k", "--keepParent", str(stage), str(archive)])
-        write_sha256(archive)
         image = out / f"{PACKAGE}-v{ver}-macos-{arch}.dmg"
         if image.exists():
             image.unlink()
@@ -400,19 +360,14 @@ def package_macos(toolchain: Path) -> None:
             subprocess.run(["sleep", "2"], check=False)
         if not created:
             fail(f"could not create {image.name}")
-        write_sha256(image)
-        print(archive)
-        print(archive.with_name(archive.name + ".sha256"))
         print(image)
-        print(image.with_name(image.name + ".sha256"))
 
 
 def package() -> None:
     kind = host_kind()
     toolchain = download_toolchain(ROOT / "build" / "player-kit")
     if kind == "linux":
-        package_linux(toolchain)
-        return
+        fail("Linux and Steam Deck use installer/make_package.py, after bash setup.sh --montar-pacote")
     package_macos(toolchain)
 
 
@@ -443,6 +398,24 @@ def smoke_tree(archive: Path, root: Path) -> None:
             except OSError as exc:
                 fail(f"smoke this AppImage on Linux: {archive.name}: {exc}")
             tree = root / "squashfs-root"
+            for needed in (
+                tree / "AppRun",
+                tree / "install.sh",
+                tree / "setup.sh",
+                tree / "jogar.sh",
+                tree / "recomplauncher.json",
+                tree / "build-release" / "ISSPro98Recomp",
+                tree / "build-release" / "overlay_toolchain" / "tcc" / "tcc",
+                tree / "build-release" / "overlay_toolchain" / "python" / "bin" / "python3",
+                tree / "psxrecomp" / "recompiler" / "build" / "psxrecomp-game",
+            ):
+                if not needed.is_file():
+                    fail(f"package is missing {needed.relative_to(tree)}")
+            packs = list(tree.rglob("cmake-clang-v1-linux-x64.zip"))
+            if packs:
+                fail("package contains the Linux compiler pack")
+            print(f"player kit smoke passed: {archive.name}")
+            return
         elif archive.suffix == ".zip":
             subprocess.check_call(["ditto", "-x", "-k", str(archive), str(root)])
             tree = root

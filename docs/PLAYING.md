@@ -32,22 +32,26 @@ A different dump may or may not boot. For further work, start with this exact Eu
 
 `--disc=path` does not work. The option and the path are two arguments: `--disc`, then the path. `--game` points at `game.toml`, not at the disc.
 
-## Steam Deck
+## Linux and Steam Deck
 
-The Steam Deck release is `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. `<version>` is the number in `VERSION`. GitHub builds it without a disc. The first start asks for your cue and builds the game from it. SteamOS already has `python3` and `kdialog`. That start uses the compiler pack inside the kit and installs no packages.
+The Linux and Steam Deck release is `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. `<version>` is the number in `VERSION`. GitHub builds it without a disc. The package already contains the executable, Python, and tcc.
 
-Make the AppImage executable, then open it:
+1. Make the AppImage executable and open it:
 
 ```sh
-version="$(python3 tools/version.py)"
-chmod +x "ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage"
-"./ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage"
+chmod +x ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage
+./ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage
 ```
 
-You can also pass the cue:
+2. The first start copies the files to `~/iss-pro-98` and opens the installer.
+3. Choose the `.cue`, the `.bin`, the `.zip`, or the folder that holds the `.cue` and the `.bin`. The installer copies the game into the package `disc` folder. Your original file is not changed.
+4. The install translates the disc and compiles only the game module with the bundled tcc. It needs no internet connection, installs no packages, and asks for no password. SteamOS already has `kdialog`.
+5. Play from the applications menu, under **International Superstar Soccer Pro '98**, or open the AppImage again.
+
+You can also pass the cue to the setup script:
 
 ```sh
-"./ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage" --disc "/path/to/your.cue"
+bash ~/iss-pro-98/setup.sh --disc "/path/to/your.cue"
 ```
 
 ## macOS

@@ -87,9 +87,8 @@ jobs:
             exit 1
           fi
           steamdeck="$(find dist-release -name "ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage" | head -n 1)"
-          macos_zip="$(find dist-release -name "ISSPro98Recomp-v${version}-macos-*.zip" | head -n 1)"
           macos_dmg="$(find dist-release -name "ISSPro98Recomp-v${version}-macos-*.dmg" | head -n 1)"
-          for asset in "$steamdeck" "$steamdeck.sha256" "$macos_zip" "${macos_zip}.sha256" "$macos_dmg" "${macos_dmg}.sha256"; do
+          for asset in "$steamdeck" "$macos_dmg"; do
             if [ ! -f "$asset" ]; then
               echo "missing $asset"
               exit 1
@@ -117,17 +116,12 @@ jobs:
               --title "$tag" --notes-file "$notes" --prerelease="$prerelease"
           fi
           gh release upload "$tag" \
-            "$steamdeck" "$steamdeck.sha256" \
-            "$macos_zip" "${macos_zip}.sha256" \
-            "$macos_dmg" "${macos_dmg}.sha256" \
+            "$steamdeck" \
+            "$macos_dmg" \
             --clobber
           keep="
           $(basename "$steamdeck")
-          $(basename "$steamdeck").sha256
-          $(basename "$macos_zip")
-          $(basename "$macos_zip").sha256
           $(basename "$macos_dmg")
-          $(basename "$macos_dmg").sha256
           "
           gh release view "$tag" --json assets --jq '.assets[].name' | while IFS= read -r name; do
             case "$keep" in

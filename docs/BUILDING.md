@@ -2,7 +2,7 @@
 
 The build does not take a disc. The repository does not contain the game, and the build does not put a disc into Git.
 
-The player build is the Steam Deck player kit and the macOS player kit. GitHub packs the Steam Deck AppImage. On a Mac, pack the macOS kit with `./build-macos.sh`.
+The player build is the Linux and Steam Deck AppImage and the macOS disk image. GitHub packs the AppImage. On a Mac, pack the disk image with `./build-macos.sh`.
 
 ## Get the source
 
@@ -25,7 +25,7 @@ This working copy has no remote yet. If you already have the folder, only check 
 
 ## Tools
 
-Python 3.11 or newer. The Steam Deck already has `python3`. The first start on SteamOS uses the compiler pack inside the kit: CMake, Ninja, Clang, Python, and SDL3. That start installs no packages.
+Python 3.11 or newer. The Linux package brings its own Python and tcc. The player install on SteamOS installs no packages.
 
 **macOS**
 
@@ -35,15 +35,15 @@ On a Mac, with CMake, Ninja, and the Xcode command-line tools:
 ./build-macos.sh
 ```
 
-The script writes the macOS zip and disk image into `dist/`. No disc is used.
+The script writes the macOS disk image into `dist/`. No disc is used.
 
-## Steam Deck
+## Linux and Steam Deck
 
-`.github/workflows/steamdeck.yml` packs `dist/ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. That run needs no disc. The kit contains the translator, the compiler pack, and the sources.
+`.github/workflows/steamdeck.yml` builds the executable without the game code and packs `dist/ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. That run needs no disc. The package contains the executable, the translator, Python, tcc, and the sources. It does not contain the compiler pack.
 
-The package does not open a `.cue`, `.bin`, CHD, or ISO. The first start builds the game from the player's own copy, with the compiler pack, and it stays offline for libwebp because that archive is already in the kit.
+The first start copies the files to `~/iss-pro-98` and opens the installer. The player chooses their own copy. The install translates that disc and compiles only the game module. It installs no packages.
 
-The first package run takes a while, because it downloads the compiler pack. Later runs are shorter if `build/player-kit/` stays in place.
+The first package run takes a while, because it downloads the compiler pack used to build the executable. Later runs are shorter if `build/player-kit/` stays in place.
 
 `title.toml` sets `bios_stems = ["OpenBIOS"]`. The player kit uses OpenBIOS. A retail BIOS is not required and is never packaged.
 
@@ -52,10 +52,11 @@ Only if you want to compile the retail path yourself do you need your own `SCPH-
 ## Start after the build
 
 ```sh
-./dist/ISSPro98Recomp-v$(python3 tools/version.py)-steamdeck-x86_64.AppImage --disc "International Superstar Soccer Pro 98/International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
+bash ~/iss-pro-98/setup.sh --disc "International Superstar Soccer Pro 98/International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es).cue"
+~/iss-pro-98/jogar.sh
 ```
 
-The first start builds the game from that cue. Later starts play it.
+The setup builds the game from that cue. Later starts play it.
 
 The window icon is `assets/psxrecomp.png`. To regenerate it, see [Icon](ICON.md).
 

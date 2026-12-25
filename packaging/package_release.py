@@ -102,45 +102,7 @@ def write_sha256(archive: Path) -> Path:
 
 
 def package_linux(payload: Path, out_dir: Path, ver: str) -> list[Path]:
-    folder = out_dir / f"{EXE}-v{ver}-linux"
-    if folder.exists():
-        shutil.rmtree(folder)
-    copy_tree(payload, folder)
-    tarball = out_dir / f"{EXE}-v{ver}-linux-x86_64.tar.xz"
-    write_tar(folder, tarball)
-    write_sha256(tarball)
-    made = [tarball]
-    appimagetool = shutil.which("appimagetool")
-    if not appimagetool:
-        raise SystemExit("appimagetool not found; the Linux release is the AppImage")
-    appdir = out_dir / f"{EXE}.AppDir"
-    if appdir.exists():
-        shutil.rmtree(appdir)
-    (appdir / "usr" / "bin").mkdir(parents=True)
-    for item in payload.iterdir():
-        dest = appdir / "usr" / "bin" / item.name
-        if item.is_dir():
-            copy_tree(item, dest)
-        else:
-            shutil.copy2(item, dest)
-    shutil.copy2(ROOT / "recomplauncher.json", appdir / "recomplauncher.json")
-    shutil.copy2(ROOT / "packaging" / "linux" / "AppRun", appdir / "AppRun")
-    os.chmod(appdir / "AppRun", os.stat(appdir / "AppRun").st_mode | stat.S_IEXEC)
-    shutil.copy2(ROOT / "packaging" / "linux" / "ISSPro98Recomp.desktop",
-                 appdir / "ISSPro98Recomp.desktop")
-    icon = ROOT / "assets" / "psxrecomp.png"
-    if not icon.is_file():
-        icon = payload / "assets" / "psxrecomp.png"
-    if icon.is_file():
-        shutil.copy2(icon, appdir / "ISSPro98Recomp.png")
-        shutil.copy2(icon, folder / "ISSPro98Recomp.png")
-    image = out_dir / f"{EXE}-v{ver}-linux-x86_64.AppImage"
-    env = os.environ.copy()
-    env["ARCH"] = "x86_64"
-    subprocess.check_call([appimagetool, str(appdir), str(image)], env=env)
-    write_sha256(image)
-    made.append(image)
-    return made
+    raise SystemExit("Linux and Steam Deck use installer/make_package.py.")
 
 
 def main() -> int:

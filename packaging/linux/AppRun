@@ -1,6 +1,53 @@
 #!/bin/sh
-# Start the player kit from an unpacked AppImage folder. APPIMAGE is unset when
-# RecompLauncher runs the unpacked tree, so find files from this script.
+# AppImage entry. The mounted AppImage is read-only, so the game files are
+# copied to a writable folder. The first start opens the installer window.
+set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-export APPDIR="${APPDIR:-$HERE}"
-exec "$HERE/usr/bin/ISSPro98Recomp" "$@"
+DEST="${ISS_PRO_98_HOME:-$HOME/iss-pro-98}"
+
+if [ -z "${APPIMAGE:-}" ] && [ -w "$HERE" ] && [ -f "$HERE/install.sh" ]; then
+  DEST="$HERE"
+fi
+
+copy_package() {
+  mkdir -p "$DEST"
+  for src in "$HERE"/* "$HERE"/.[!.]*; do
+    [ -e "$src" ] || continue
+    base=$(basename "$src")
+    case "$base" in
+      AppRun|ISSPro98Recomp.desktop|ISSPro98Recomp.png|.DirIcon|disc) continue ;;
+    esac
+    if [ "$base" = "build-release" ]; then
+      mkdir -p "$DEST/build-release"
+      cp -a "$src"/. "$DEST/build-release/"
+    else
+      rm -rf "$DEST/$base"
+      cp -a "$src" "$DEST/$base"
+    fi
+  done
+  cp "$HERE/VERSION" "$DEST/.package-version"
+}
+
+if [ "$DEST" != "$HERE" ]; then
+  need_copy=1
+  if [ -f "$DEST/.package-version" ] && [ -f "$HERE/VERSION" ] \
+    && [ "$(cat "$DEST/.package-version")" = "$(cat "$HERE/VERSION")" ] \
+    && [ -x "$DEST/build-release/ISSPro98Recomp" ]; then
+    need_copy=0
+  fi
+  if [ "$need_copy" = 1 ]; then
+    copy_package
+  fi
+fi
+
+cd "$DEST"
+# The game is copied out of the read-only AppImage. $APPIMAGE would otherwise
+# make the runtime look for bios/openbios.bin beside the .AppImage file.
+unset APPIMAGE APPDIR APPIMAGE_EXTRACT_AND_RUN
+case " $* " in
+  *" --prepare "*) exec bash "$DEST/setup.sh" "$@" ;;
+esac
+if [ -f "$DEST/build-release/isspro_jogo.so" ]; then
+  exec bash "$DEST/jogar.sh" "$@"
+fi
+exec bash "$DEST/install.sh" "$@"

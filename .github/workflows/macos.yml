@@ -1,6 +1,6 @@
 # macOS only. No disc, no retail BIOS, and no generated game C.
 # This workflow builds the player kit. The first start builds the game from
-# the player's own cue. The Release workflow publishes the zip and disk image
+# the player's own cue. The Release workflow publishes the disk image
 # after Steam Deck and macOS both succeed.
 name: macOS
 
@@ -84,8 +84,5 @@ jobs:
         with:
           name: release-macos
           path: |
-            dist/ISSPro98Recomp-v*-macos-*.zip
-            dist/ISSPro98Recomp-v*-macos-*.zip.sha256
             dist/ISSPro98Recomp-v*-macos-*.dmg
-            dist/ISSPro98Recomp-v*-macos-*.dmg.sha256
           if-no-files-found: error

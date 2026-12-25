@@ -464,6 +464,11 @@ def main() -> int:
     binary = prepared_binary(data)
     if not binary.is_file():
         fail("The game is not built yet. Choose your disc and set the game up first.")
+    # $APPIMAGE makes the runtime resolve bios/openbios.bin beside the AppImage
+    # file. The built program keeps OpenBIOS beside itself.
+    os.environ.pop("APPIMAGE", None)
+    os.environ.pop("APPDIR", None)
+    os.environ.pop("APPIMAGE_EXTRACT_AND_RUN", None)
     os.execv(str(binary), [str(binary), *play_args(args)])
     return 1
 

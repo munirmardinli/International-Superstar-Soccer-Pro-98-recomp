@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Compile the generated game C into isspro_jogo.so with the bundled tcc.
+
+The executable is already built. The player's disc is translated to C, then
+this script compiles that C in a few minutes. The executable loads the module
+when the game starts.
+
+Reads from <runtime>/modulo/:
+  defines.txt  compile definitions of the runtime, one per line
+  abi.txt      runtime identity, stored in the module
+  profile.h    execution profile
+  include/     runtime headers
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+WINDOWS = os.name == "nt"
+NOME_MODULO = "isspro_jogo.dll" if WINDOWS else "isspro_jogo.so"
+
+SHIM_TCC = """\
+#ifdef __TINYC__
+static inline unsigned iss_tcc_ctz(unsigned v) {
+ unsigned b = 0u;
+ while (((v >> b) & 1u) == 0u) ++b;
+ return b;
+}
+#define __builtin_ctz(v) iss_tcc_ctz((unsigned)(v))
+#endif
+"""
+
+
+def falha(*linhas: str) -> None:
+    print("[X] " + linhas[0], file=sys.stderr)
+    for linha in linhas[1:]:
+        print(" " + linha, file=sys.stderr)
+    sys.exit(1)
+
+
+def ler_simbolos() -> list[str]:
+    texto = open(os.path.join(AQUI, "iss_modulo.h"), encoding="utf-8").read()
+    nomes: list[str] = []
+    for lista in ("ISS_MODULO_DADOS", "ISS_MODULO_FUNCOES"):
+        match = re.search(r"#define %s\(X\)((?:[^\n]*\\\n)*[^\n]*)" % lista, texto)
+        if not match:
+            falha("iss_modulo.h has no list %s" % lista)
+        nomes += re.findall(r"X\((\w+)\)", match.group(1))
+    return nomes
+
+
+def achar_tcc(runtime: str, pedido: str | None) -> str:
+    if pedido:
+        return pedido
+    exe = "tcc.exe" if WINDOWS else "tcc"
+    for candidate in (
+        os.path.join(runtime, "overlay_toolchain", "tcc", exe),
+        os.path.join(runtime, "tcc", exe),
+    ):
+        if os.path.isfile(candidate):
+            return candidate
+    falha(
+        "Could not find tcc in %s" % os.path.join(runtime, "overlay_toolchain", "tcc"),
+        "The package is incomplete. Download and extract it again.",
+    )
+    raise SystemExit(1)
+
+
+def args_do_pacote(tcc: str) -> tuple[list[str], list[str]]:
+    directory = os.path.dirname(os.path.abspath(tcc))
+    libc_inc = os.path.join(directory, "libc-include")
+    libtcc1 = os.path.join(directory, "libtcc1.a")
+    if not (os.path.isdir(libc_inc) and os.path.isfile(libtcc1)):
+        return [], []
+    compile_args = [
+        "-B" + directory,
+        "-nostdinc",
+        "-isystem",
+        os.path.join(directory, "include"),
+        "-isystem",
+        libc_inc,
+    ]
+    link_args = ["-B" + directory, "-nostdlib", libtcc1]
+    return compile_args, link_args
+
+
+def sem_bom(origem: str, destino: str) -> str:
+    os.makedirs(destino, exist_ok=True)
+    for nome in os.listdir(origem):
+        if not nome.endswith((".h", ".inc")):
+            continue
+        dados = open(os.path.join(origem, nome), "rb").read()
+        if dados[:3] == b"\xef\xbb\xbf":
+            dados = dados[3:]
+        with open(os.path.join(destino, nome), "wb") as handle:
+            handle.write(dados)
+    return destino
+
+
+def verificar(runtime: str, modulo: str, cue: str) -> None:
+    exe = os.path.join(runtime, "ISSPro98Recomp" + (".exe" if WINDOWS else ""))
+    if not os.path.isfile(exe):
+        falha("Could not find the game executable: %s" % exe)
+    marca = "modulo_verifica.txt"
+    env = dict(
+        os.environ,
+        ISS_MODULO_VERIFICA="300000",
+        ISS_MODULO_VERIFICA_ARQ=marca,
+        PSX_DEV_INPUT="0",
+    )
+    env.pop("APPIMAGE", None)
+    env.pop("APPDIR", None)
+    env.pop("APPIMAGE_EXTRACT_AND_RUN", None)
+    if os.path.normcase(modulo) != os.path.normcase(os.path.join(runtime, NOME_MODULO)):
+        env["ISS_MODULO"] = modulo
+    else:
+        env.pop("ISS_MODULO", None)
+    marca_path = os.path.join(runtime, marca)
+    try:
+        os.remove(marca_path)
+    except OSError:
+        pass
+    print("Checking the module: opening the game with no window for a few seconds...", flush=True)
+    try:
+        result = subprocess.run(
+            [exe, "--headless", "--no-launcher", "--disc", cue],
+            cwd=runtime,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=240,
+        )
+        saida, codigo = (result.stdout or "") + (result.stderr or ""), result.returncode
+    except subprocess.TimeoutExpired as exc:
+        saida = "the game did not answer in 4 minutes"
+        codigo = -1
+        for parte in (exc.stdout, exc.stderr):
+            if parte:
+                saida += "\n" + (parte if isinstance(parte, str) else parte.decode("utf-8", "replace"))
+    except OSError as exc:
+        saida, codigo = "could not start the executable: %s" % exc, -1
+    try:
+        saida += "\n" + open(marca_path, encoding="utf-8", errors="replace").read()
+        os.remove(marca_path)
+    except OSError:
+        pass
+    ok = [line for line in saida.splitlines() if "ISS_MODULO_VERIFICA OK" in line]
+    if codigo == 0 and ok:
+        print(" " + ok[0].strip(), flush=True)
+        return
+    print("[X] The game did not run with the module built by tcc (code %s)." % codigo, file=sys.stderr)
+    for line in saida.splitlines()[-12:]:
+        print(" " + line, file=sys.stderr)
+    sys.exit(5)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime", required=True)
+    parser.add_argument("--gerado", required=True)
+    parser.add_argument("--saida")
+    parser.add_argument("--trabalho")
+    parser.add_argument("--include", action="append", default=[])
+    parser.add_argument("--tcc")
+    parser.add_argument("--jobs", type=int, default=0)
+    parser.add_argument("--manter-objetos", action="store_true")
+    parser.add_argument("--verificar", metavar="CUE")
+    parser.add_argument("--carimbo")
+    parser.add_argument("--so-verificar", action="store_true")
+    args = parser.parse_args()
+
+    runtime = os.path.abspath(args.runtime)
+    gerado = os.path.abspath(args.gerado)
+    info = os.path.join(runtime, "modulo")
+    saida = os.path.abspath(args.saida or os.path.join(runtime, NOME_MODULO))
+    if args.so_verificar:
+        if not args.verificar:
+            falha("--so-verificar needs --verificar <disc.cue>")
+        verificar(runtime, saida, os.path.abspath(args.verificar))
+        return
+    trabalho = os.path.abspath(args.trabalho or os.path.join(info, "obj"))
+    for nome in ("defines.txt", "abi.txt", "profile.h"):
+        if not os.path.isfile(os.path.join(info, nome)):
+            falha(
+                "Missing %s" % os.path.join(info, nome),
+                "This executable was not built for the game module (ISS_GAME_MODULE=ON).",
+            )
+    tcc = achar_tcc(runtime, args.tcc)
+    comp_pacote, liga_pacote = args_do_pacote(tcc)
+
+    if not os.path.isdir(gerado):
+        falha("Could not find the generated C in %s" % gerado, "Translate the game first.")
+    fontes = sorted(
+        os.path.join(gerado, nome) for nome in os.listdir(gerado) if nome.endswith(".c")
+    )
+    if not fontes:
+        falha("Could not find the generated C in %s" % gerado, "Translate the game first.")
+
+    shutil.rmtree(trabalho, ignore_errors=True)
+    os.makedirs(trabalho)
+    abi = open(os.path.join(info, "abi.txt"), encoding="utf-8").read().strip()
+    defines = [
+        line
+        for line in open(os.path.join(info, "defines.txt"), encoding="utf-8").read().splitlines()
+        if line.strip() and not line.startswith(("PSX_EXECUTION_PROFILE_CONFIG=", "ISS_MODULO_"))
+    ]
+    perfil = os.path.join(info, "profile.h").replace("\\", "/")
+    defines.append('PSX_EXECUTION_PROFILE_CONFIG="%s"' % perfil)
+    if "NDEBUG" not in defines:
+        defines.append("NDEBUG")
+
+    incs = [os.path.join(info, "include")] if os.path.isdir(os.path.join(info, "include")) else []
+    incs += args.include
+    if not incs:
+        falha("No runtime headers: missing %s" % os.path.join(info, "include"))
+    incs = [sem_bom(directory, os.path.join(trabalho, "inc%d" % index)) for index, directory in enumerate(incs)]
+    incs.append(sem_bom(gerado, os.path.join(trabalho, "inc_gerado")))
+
+    redir = os.path.join(trabalho, "iss_modulo_redir.h")
+    with open(redir, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("/* Generated by construir_modulo.py. */\n" + SHIM_TCC)
+        for nome in ler_simbolos():
+            handle.write("#define %s (*iss_p_%s)\n" % (nome, nome))
+
+    base = [tcc] + comp_pacote + ["-c"] + ["-D" + item for item in defines] + ["-I" + item for item in incs] + ["-I" + AQUI]
+    tarefas = [(fonte, os.path.join(trabalho, os.path.basename(fonte) + ".o"), ["-include", redir]) for fonte in fontes]
+    tarefas.append(
+        (
+            os.path.join(AQUI, "iss_modulo_cola.c"),
+            os.path.join(trabalho, "iss_modulo_cola.o"),
+            ['-DISS_MODULO_ABI="%s"' % abi],
+        )
+    )
+
+    def compilar(tarefa):
+        fonte, obj, extra = tarefa
+        try:
+            result = subprocess.run(
+                base + extra + [fonte, "-o", obj],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except OSError as exc:
+            return fonte, -1, "could not run tcc (%s): %s" % (tcc, exc)
+        return fonte, result.returncode, (result.stderr or result.stdout or "").strip()
+
+    jobs = args.jobs or min(os.cpu_count() or 2, 8)
+    total = len(tarefas) + 1
+    started = time.time()
+    print("Compiling the game with tcc: %d parts, %d at a time" % (len(tarefas), jobs), flush=True)
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        for index, (fonte, rc, msg) in enumerate(pool.map(compilar, tarefas), 1):
+            print("[%d/%d] %s" % (index, total, os.path.basename(fonte)), flush=True)
+            if rc != 0:
+                falha("tcc could not compile %s:" % os.path.basename(fonte), *msg.splitlines()[-15:])
+
+    raiz, ext = os.path.splitext(saida)
+    tmp = raiz + ".novo" + ext
+    cmd = [tcc, "-shared", "-o", tmp] + [item[1] for item in tarefas] + liga_pacote
+    resp = os.path.join(trabalho, "objetos.rsp")
+    with open(resp, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join('"%s"' % item.replace("\\", "/") for item in cmd[1:]))
+    try:
+        result = subprocess.run([tcc, "@" + resp], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except OSError as exc:
+        falha("Could not run tcc (%s): %s" % (tcc, exc))
+    if result.returncode != 0 or not os.path.isfile(tmp):
+        falha("tcc could not link the game module:", *(result.stderr or result.stdout or "").splitlines()[-15:])
+    try:
+        os.remove(saida + ".abi")
+    except OSError:
+        pass
+    os.replace(tmp, saida)
+    print("[%d/%d] %s" % (total, total, os.path.basename(saida)), flush=True)
+    if not args.manter_objetos:
+        shutil.rmtree(trabalho, ignore_errors=True)
+    if args.verificar:
+        verificar(runtime, saida, os.path.abspath(args.verificar))
+    with open(saida + ".abi", "w", encoding="utf-8", newline="\n") as handle:
+        handle.write((args.carimbo or abi) + "\n")
+    print(
+        "Game module ready in %.0f s: %s (%.0f MB)"
+        % (time.time() - started, saida, os.path.getsize(saida) / 1048576.0),
+        flush=True,
+    )
+
+
+if __name__ == "__main__":
+    main()

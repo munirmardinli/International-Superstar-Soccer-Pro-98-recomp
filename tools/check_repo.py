@@ -34,6 +34,11 @@ REQUIRED = (
     "packaging/player/launch.py",
     "packaging/linux/ISSPro98Recomp",
     "packaging/macos/ISSPro98Recomp",
+    "install.sh",
+    "setup.sh",
+    "jogar.sh",
+    "installer/make_package.py",
+    "modulo/construir_modulo.py",
     "docs/README.md",
     ".github/workflows/steamdeck.yml",
     ".github/workflows/macos.yml",
@@ -70,7 +75,9 @@ def check_tracked(paths: list[str]) -> None:
             fail(f"tracked player or build path: {relative}")
         if suffix in FORBIDDEN_SUFFIXES or name.upper().startswith("SCPH"):
             fail(f"tracked dump or retail BIOS: {relative}")
-        if name.endswith("_dispatch.c") or name.endswith("_full.c"):
+        if name.startswith("SLES_012.18") and (
+            name.endswith("_dispatch.c") or name.endswith("_full.c") or "_full_" in name
+        ):
             fail(f"tracked generated game C: {relative}")
 
 
@@ -89,7 +96,9 @@ def check_version(tag: str | None) -> str:
         fail(f"CHANGELOG.md has no section for {version}")
     if (ROOT / ".env").is_file():
         fail("the release version belongs in VERSION")
-    pinned = re.compile(r"ISSPro98Recomp-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)")
+    pinned = re.compile(
+        r"ISSPro98Recomp-v([0-9]+\.[0-9]+\.[0-9]+(?:-(?!linux|macos|steamdeck|windows)[0-9A-Za-z.-]+)?)"
+    )
     for relative in tracked_files():
         if relative == "CHANGELOG.md" or relative.startswith(("psxrecomp/", "recomp-ui/")):
             continue
@@ -104,13 +113,12 @@ def check_manifest() -> None:
     manifest = json.loads((ROOT / "recomplauncher.json").read_text(encoding="utf-8"))
     if manifest.get("format") != 1:
         fail("recomplauncher.json format must be 1")
+    prepare = manifest.get("prepare", {}).get("program", [])
     programs = manifest.get("start", {}).get("program", [])
-    for needed in (
-        "ISSPro98Recomp.app",
-        "ISSPro98Recomp-steamdeck-x86_64.AppImage",
-        "ISSPro98Recomp",
-    ):
-
+    for needed in ("ISSPro98Recomp.app", "setup.sh", "ISSPro98Recomp"):
+        if needed not in prepare:
+            fail(f"recomplauncher.json prepare.program is missing {needed}")
+    for needed in ("ISSPro98Recomp.app", "jogar.sh", "ISSPro98Recomp"):
         if needed not in programs:
             fail(f"recomplauncher.json start.program is missing {needed}")
     if os.environ.get("CHECK_SCHEMA") != "1":

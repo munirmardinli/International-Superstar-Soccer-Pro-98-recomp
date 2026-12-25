@@ -1,6 +1,6 @@
 # Releasing
 
-A release is a version tag plus the Steam Deck AppImage and the macOS zip and disk image on the GitHub release. RecompLauncher installs from that GitHub release. A green Actions run that uploads nothing is not a release.
+A release is a version tag plus the AppImage and the macOS disk image on the GitHub release. RecompLauncher installs from that GitHub release. A green Actions run that uploads nothing is not a release.
 
 The player build does not take a disc. A disc is not stored in Git, not uploaded as an Actions artifact, and not attached to the release.
 
@@ -14,9 +14,9 @@ The player build does not take a disc. A disc is not stored in Git, not uploaded
 
 A tag with a suffix, such as `v0.2.0-rc.1`, is published as a GitHub pre-release.
 
-## Steam Deck release
+## Linux and Steam Deck release
 
-`.github/workflows/steamdeck.yml` packs the Steam Deck player kit and writes `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage` and the matching `.sha256`. The kit contains no disc and no compiled game. The first start on SteamOS uses the compiler pack inside the kit and installs no packages.
+`.github/workflows/steamdeck.yml` builds the executable without the game code and writes `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. The package contains no disc and no compiled game. The first start copies the files to `~/iss-pro-98` and opens the installer. That install uses the Python and tcc inside the package and installs no packages on SteamOS.
 
 ## macOS release
 
@@ -24,7 +24,7 @@ A tag with a suffix, such as `v0.2.0-rc.1`, is published as a GitHub pre-release
 ./build-macos.sh
 ```
 
-That command packs the macOS player kit on a Mac, writes `dist/ISSPro98Recomp-v<version>-macos-arm64.zip` and `dist/ISSPro98Recomp-v<version>-macos-arm64.dmg` on Apple Silicon, each with a matching `.sha256`, and checks the archives. The kit contains no disc and no compiled game.
+That command packs the macOS player kit on a Mac and writes `dist/ISSPro98Recomp-v<version>-macos-arm64.dmg` on Apple Silicon. The kit contains no disc and no compiled game.
 
 `python3 tools/release.py --publish-only` does not rebuild. It checks the packages already in `dist/` and creates or updates the GitHub release `v<version>`.
 
@@ -32,9 +32,9 @@ That command packs the macOS player kit on a Mac, writes `dist/ISSPro98Recomp-v<
 
 `.github/workflows/steamdeck.yml` and `.github/workflows/macos.yml` run on pushes to `main`, on tags `v*`, on pull requests, and on manual dispatch.
 
-They check the repository: `CHANGELOG.md` must have the `VERSION`, no dump may be tracked, and `recomplauncher.json` must name the Steam Deck AppImage. Then they build the player kit. That kit contains the translator, the compiler pack, and the sources. It contains no disc and no compiled game. The Steam Deck workflow installs no system packages for the player kit.
+They check the repository: `CHANGELOG.md` must have the `VERSION`, no dump may be tracked, and `recomplauncher.json` must name `setup.sh` and `jogar.sh`. Then they build the packages. The Linux package contains the executable without game code, the translator, Python, and tcc. The macOS kit contains the translator, the compiler pack, and the sources. Neither contains a disc or compiled game. The Steam Deck workflow installs no system packages for the player.
 
-When both of those runs succeed for the same commit on `main` or on a tag, `.github/workflows/release.yml` publishes `v<version>`. The release gets the Steam Deck AppImage, the macOS zip, the macOS disk image, and a `.sha256` file for each archive. A pull request does not publish. You can also start Release yourself and pass the tag.
+When both of those runs succeed for the same commit on `main` or on a tag, `.github/workflows/release.yml` publishes `v<version>`. The release gets the AppImage and the macOS disk image. A pull request does not publish. You can also start Release yourself and pass the tag.
 
 The workflows do not look for a disc and do not download one. The first start reads the player's own cue and builds the game on that computer.
 
@@ -42,9 +42,7 @@ Do not put a disc in the repository, in a secret file, or in the release.
 
 ## What the release must contain
 
-- the Steam Deck AppImage, named with the version and `steamdeck-x86_64`
-- the macOS zip, named with the version and `macos-arm64` or `macos-x86_64`
-- the macOS disk image, named the same way
-- a `.sha256` file for each archive
+- the AppImage, named with the version and `steamdeck-x86_64`
+- the macOS disk image, named with the version and `macos-arm64` or `macos-x86_64`
 - `recomplauncher.json` in the package
 - no disc, no boot executable from the disc, no retail BIOS, no saves

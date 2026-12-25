@@ -10,7 +10,7 @@ The icon is original artwork: a ball, a gold rim, and the year 98 on a green pit
 | `assets/icon.png` | Preview, 512 pixels |
 | `assets/psxrecomp.png` | Window icon. The runtime looks for exactly this name under `assets/` beside the program. |
 | `assets/psxrecomp.ico` | Program icon. `title.toml` points `icon` at this file. |
-| `assets/ISSPro98Recomp.png` | Steam Deck desktop file and AppImage |
+| `assets/ISSPro98Recomp.png` | Steam Deck desktop file |
 
 `title.toml` also sets `cover` to `assets/psxrecomp.png`, so the game's launcher shows the same image.
 
@@ -29,5 +29,5 @@ The runtime loads only `assets/psxrecomp.png`.
 ## Check
 
 - The built folder contains `assets/psxrecomp.png`, and that file is the ball icon, not the framework icon.
-- The AppImage contains `ISSPro98Recomp.png`.
+- The Linux package contains `assets/psxrecomp.png`.
 - A release still contains no disc.

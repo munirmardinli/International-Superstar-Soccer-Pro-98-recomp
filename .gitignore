@@ -8,6 +8,13 @@ game/**/.*
 disc/
 build/
 build-*/
+build-release/
+.ferramentas/
+.cache/
+setup.log
+setup-tcc.log
+isspro_jogo.so
+isspro_jogo.so.abi
 psxrecomp/recompiler/build-macos/
 saves/
 *.mcr

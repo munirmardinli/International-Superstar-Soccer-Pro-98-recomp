@@ -8,7 +8,7 @@ The launcher inside the game is a different thing. `recomp-ui` has its own start
 
 ## Manifest
 
-`recomplauncher.json` lives in the project root, in the Steam Deck release, and in the macOS zip.
+`recomplauncher.json` lives in the project root, in the AppImage, and in the macOS disk image.
 
 Important fields:
 
@@ -16,7 +16,7 @@ Important fields:
 - Accepted extensions: `cue`, `chd`, `iso`, `bin`, `img`, `car`.
 - Check: id `SLES-01218`, ISO 9660 name `SLES_012.18`.
 - Europe dump hint: track size `392798112`, CRC32 `bc17731f`.
-- `start.program` looks, in order, for `ISSPro98Recomp.app`, the Steam Deck AppImage, and the bare program name. An `.AppImage` entry matches the AppImage under the name the release used.
+- `prepare.program` looks for `ISSPro98Recomp.app` on macOS and `setup.sh` on Linux and Steam Deck. `start.program` looks for `ISSPro98Recomp.app`, `jogar.sh`, and the bare program name.
 - Prepare: `--prepare --disc {input:game}`. Done when `{data}/prepared.txt` exists.
 - Arguments: `--disc {input:game} --no-launcher --memcard-dir {data}/saves`
 - Settings live in `{data}/settings.toml`.
@@ -79,4 +79,4 @@ A fresh profile from the manifest sets OpenGL, a 1280-wide window, V-Sync on, re
 
 ## Not yet checked in RecompLauncher itself
 
-On this machine, the data path was started with `RECOMPLAUNCHER_DATA` set when that check ran. The RecompLauncher interface, install from the zip, and Easy Setup were not clicked through here. Anyone who ships the package should walk that path once on the target system: read the release, choose the cue, press Play, save, start again, and find the save.
+On this machine, the data path was started with `RECOMPLAUNCHER_DATA` set when that check ran. The RecompLauncher interface, install from the disk image, and Easy Setup were not clicked through here. Anyone who ships the package should walk that path once on the target system: read the release, choose the cue, press Play, save, start again, and find the save.

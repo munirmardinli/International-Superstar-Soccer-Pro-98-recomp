@@ -16,12 +16,12 @@ Please list this recomp:
 - Original release: Europe, SLES-01218
 - Repository: https://github.com/munirmardinli/iss-pro-98-recomp
 - Systems: Steam Deck and macOS
-- Release files: `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`, `ISSPro98Recomp-v<version>-macos-arm64.zip`. `<version>` is the number in `VERSION`.
+- Release files: `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`, `ISSPro98Recomp-v<version>-macos-arm64.dmg`. `<version>` is the number in `VERSION`.
 - Toolchain: PSXRecomp
 - Player copy: own dump of SLES-01218. BIN/CUE (the `.cue`, with both audio tracks beside it), CHD, or ISO
 - BIOS: OpenBIOS is bundled. No retail BIOS and no disc are in the release
 
-`recomplauncher.json` is in the repository, at the top of the Steam Deck AppImage, and beside `ISSPro98Recomp.app` in the macOS zip. Easy Setup asks for the player's copy, checks SLES-01218 / `SLES_012.18`, and starts the game with `--disc`, `--no-launcher`, and `--memcard-dir {data}/saves`. Settings, saves, mods, logs, and cache stay under `{data}`.
+`recomplauncher.json` is in the repository, in the AppImage, and beside `ISSPro98Recomp.app` in the disk image. Easy Setup asks for the player's copy, checks SLES-01218 / `SLES_012.18`, and starts the game with `--disc`, `--no-launcher`, and `--memcard-dir {data}/saves`. Settings, saves, mods, logs, and cache stay under `{data}`.
 
 The dumps values are the Redump Track 1 size and CRC32 for International Superstar Soccer Pro '98 (Europe) (En,Fr,De,Es): size `392798112`, CRC32 `bc17731f`.
 
@@ -32,8 +32,8 @@ Thank you.
 ## Before you send it
 
 1. Create the public GitHub repository `munirmardinli/iss-pro-98-recomp` and push this project, including the submodules. Do not push the disc, extracted `SLES_012.18`, generated C, or a retail BIOS.
-2. Let GitHub CI pack the Steam Deck AppImage (`steamdeck.yml`) and pack the macOS zip with `./build-macos.sh` or `macos.yml`, then publish `v` plus the number in `VERSION` with those archives and their `.sha256` files. The build and GitHub CI do not need a disc. The first start builds the game from the player's cue. The Steam Deck start installs no packages.
-3. Confirm the AppImage contains `recomplauncher.json` at the AppDir root, and the macOS zip contains `recomplauncher.json` beside `ISSPro98Recomp.app`.
+2. Let GitHub CI pack the AppImage (`steamdeck.yml`) and pack the disk image with `./build-macos.sh` or `macos.yml`, then publish `v` plus the number in `VERSION` with those two files. The build and GitHub CI do not need a disc. On Linux, the first start builds the game from the player's cue. The Steam Deck install installs no packages.
+3. Confirm the AppImage contains `recomplauncher.json`, and the disk image contains `recomplauncher.json` beside `ISSPro98Recomp.app`.
 4. If the repository name is different, change `repo` in `recomplauncher.json` before the release.
 
 ## What this request does not claim

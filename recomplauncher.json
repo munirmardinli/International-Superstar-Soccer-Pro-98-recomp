@@ -20,7 +20,7 @@
   "prepare": {
     "program": [
       "ISSPro98Recomp.app",
-      "ISSPro98Recomp-steamdeck-x86_64.AppImage",
+      "setup.sh",
       "ISSPro98Recomp"
     ],
     "args": ["--prepare", "--disc", "{input:game}"],
@@ -30,7 +30,7 @@
   "start": {
     "program": [
       "ISSPro98Recomp.app",
-      "ISSPro98Recomp-steamdeck-x86_64.AppImage",
+      "jogar.sh",
       "ISSPro98Recomp"
     ],
     "args": ["--disc", "{input:game}", "--no-launcher", "--memcard-dir", "{data}/saves"]

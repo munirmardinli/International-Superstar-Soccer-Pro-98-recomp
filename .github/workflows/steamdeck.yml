@@ -1,8 +1,8 @@
-# Steam Deck only. No disc, no retail BIOS, and no generated game C.
-# This workflow builds the player kit. The first start builds the game from
-# the player's own cue, with the compiler pack inside the kit. The Deck does
-# not install packages. The Release workflow publishes the AppImage after
-# Steam Deck and macOS both succeed.
+# Linux and Steam Deck. No disc, no retail BIOS, and no generated game C.
+# This workflow builds the executable without the game code, bundles Python and
+# tcc, and packs the AppImage. The first start copies the files to ~/iss-pro-98
+# and opens the installer. The install translates the player's own disc and
+# compiles only the game module. It installs no packages.
 name: Steam Deck
 
 on:
@@ -65,7 +65,7 @@ jobs:
             exit 1
           fi
 
-      - name: Get the translator and the AppImage tool
+      - name: Build the executable without the game code
         run: |
           set -eu
           toolchain="$(python3 - <<'PY'
@@ -92,47 +92,46 @@ jobs:
           PY
           )"
           chmod +x "$toolchain"/bin/* "$toolchain"/python/bin/*
-          test -x "$toolchain/bin/clang"
-          test -x "$toolchain/bin/clang++"
-          test -x "$toolchain/bin/cmake"
-          test -x "$toolchain/bin/ninja"
-          # GITHUB_PATH applies to later steps only. This step must use the pack
-          # itself. Ubuntu's clang 14 cannot compile the translator, and the
-          # Steam Deck kit is built with this same pack.
           export PATH="$toolchain/bin:$toolchain/python/bin:$PATH"
           export RETCOMM_TOOLCHAIN_DIR="$toolchain"
           export PSXRECOMP_TOOLCHAIN_DIR="$toolchain"
           export CC="$toolchain/bin/clang"
           export CXX="$toolchain/bin/clang++"
           "$toolchain/bin/clang" --version
-          python3 psxrecomp/psxrecomp_cli.py ensure-emitters --project-root .
-          curl -fsSL --retry 3 -o appimagetool \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-          chmod +x appimagetool
-          echo "$toolchain/bin" >> "$GITHUB_PATH"
-          echo "$toolchain/python/bin" >> "$GITHUB_PATH"
-          echo "$PWD" >> "$GITHUB_PATH"
-          echo "RETCOMM_TOOLCHAIN_DIR=$toolchain" >> "$GITHUB_ENV"
-          echo "PSXRECOMP_TOOLCHAIN_DIR=$toolchain" >> "$GITHUB_ENV"
-          echo "CC=$toolchain/bin/clang" >> "$GITHUB_ENV"
-          echo "CXX=$toolchain/bin/clang++" >> "$GITHUB_ENV"
-          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+          # musl headers for the bundled tcc. The framework checks this SHA-256.
+          cache="psxrecomp/.cache/overlay-toolchain"
+          mkdir -p "$cache" .cache/overlay-toolchain
+          sha=a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
+          musl=".cache/overlay-toolchain/musl-1.2.5.tar.gz"
+          for url in https://musl.libc.org/releases/musl-1.2.5.tar.gz \
+            https://sources.buildroot.net/musl/musl-1.2.5.tar.gz; do
+            if curl -fsSL --retry 3 -o "$musl" "$url" && echo "$sha  $musl" | sha256sum -c -; then
+              cp "$musl" "$cache/musl-1.2.5.tar.gz"
+              break
+            fi
+            rm -f "$musl"
+          done
+          test -f .cache/overlay-toolchain/musl-1.2.5.tar.gz
+          bash setup.sh --montar-pacote --sim
+          mkdir -p build
+          curl -fsSL --retry 3 -o build/appimagetool-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          chmod +x build/appimagetool-x86_64.AppImage
+          version="$(python3 tools/version.py)"
+          python3 installer/make_package.py "dist/ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage" --executavel linux
 
-      - name: Package the Steam Deck player kit
-        run: python3 tools/player_kit.py package
-
-      - name: Smoke test the player kit
+      - name: Check the Linux package
         run: |
+          set -eu
           version="$(python3 tools/version.py)"
           image="dist/ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage"
           python3 tools/player_kit.py smoke "$image"
           python3 tools/check_package.py "$image"
 
       - name: Upload the Steam Deck player kit
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: release-steamdeck
           path: |
             dist/ISSPro98Recomp-v*-steamdeck-x86_64.AppImage
-            dist/ISSPro98Recomp-v*-steamdeck-x86_64.AppImage.sha256
           if-no-files-found: error
