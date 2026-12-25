@@ -104,6 +104,49 @@ def sem_bom(origem: str, destino: str) -> str:
     return destino
 
 
+def sem_pilha_executavel(caminho: str) -> None:
+    """Drop the executable-stack bit that tcc writes on a Linux module.
+
+    Current glibc refuses to load a shared object whose PT_GNU_STACK segment
+    asks for an executable stack. The game module does not need one.
+    """
+    if WINDOWS:
+        return
+    with open(caminho, "r+b") as handle:
+        dados = bytearray(handle.read())
+    if dados[:4] != b"\x7fELF" or dados[5] != 1:
+        return
+    if dados[4] == 2:
+        phoff = int.from_bytes(dados[32:40], "little")
+        phentsize = int.from_bytes(dados[54:56], "little")
+        phnum = int.from_bytes(dados[56:58], "little")
+        flags_off = 4
+    elif dados[4] == 1:
+        phoff = int.from_bytes(dados[28:32], "little")
+        phentsize = int.from_bytes(dados[42:44], "little")
+        phnum = int.from_bytes(dados[44:46], "little")
+        flags_off = 24
+    else:
+        return
+    pt_gnu_stack = 0x6474E551
+    pf_x = 1
+    mudou = False
+    for index in range(phnum):
+        off = phoff + index * phentsize
+        if off < 0 or off + flags_off + 4 > len(dados):
+            return
+        if int.from_bytes(dados[off:off + 4], "little") != pt_gnu_stack:
+            continue
+        flags = int.from_bytes(dados[off + flags_off:off + flags_off + 4], "little")
+        if flags & pf_x:
+            flags &= ~pf_x
+            dados[off + flags_off:off + flags_off + 4] = flags.to_bytes(4, "little")
+            mudou = True
+    if mudou:
+        with open(caminho, "r+b") as handle:
+            handle.write(dados)
+
+
 def verificar(runtime: str, modulo: str, cue: str) -> None:
     exe = os.path.join(runtime, "ISSPro98Recomp" + (".exe" if WINDOWS else ""))
     if not os.path.isfile(exe):
@@ -277,6 +320,7 @@ def main() -> None:
         falha("Could not run tcc (%s): %s" % (tcc, exc))
     if result.returncode != 0 or not os.path.isfile(tmp):
         falha("tcc could not link the game module:", *(result.stderr or result.stdout or "").splitlines()[-15:])
+    sem_pilha_executavel(tmp)
     try:
         os.remove(saida + ".abi")
     except OSError:

@@ -3,6 +3,7 @@
 ## 0.1.1
 
 - Linux and Steam Deck keep OpenBIOS beside the executable when the game is started from the AppImage. The first start no longer looks for `bios/openbios.bin` next to the AppImage file.
+- The game module compiled with tcc no longer asks Linux for an executable stack, so the install can load it.
 
 ## 0.1.0
 
