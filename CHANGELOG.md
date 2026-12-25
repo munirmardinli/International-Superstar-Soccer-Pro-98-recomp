@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- The first Linux start can build the game on a Steam Deck. The kit already contains the RecompLauncher data paths, and the build applies them with Python. It does not need git, and it does not call `git apply` with an absolute engine path.
+
 ## 0.1.0
 
 - First recompilation of International Superstar Soccer Pro '98 (SLES-01218).

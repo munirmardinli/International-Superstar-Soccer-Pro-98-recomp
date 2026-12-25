@@ -163,6 +163,21 @@ def write_sha256(archive: Path) -> Path:
     return sidecar
 
 
+def apply_data_patch(kit: Path) -> None:
+    subprocess.check_call(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "apply_data_patch.py"),
+            "--engine",
+            str(kit / "psxrecomp"),
+        ]
+    )
+    main = (kit / "psxrecomp" / "runtime" / "src" / "main.cpp").read_text(encoding="utf-8")
+    binds = (kit / "psxrecomp" / "runtime" / "src" / "psx_keybinds.c").read_text(encoding="utf-8")
+    if "recomp_launcher_data_dir" not in main or "RECOMPLAUNCHER_DATA" not in binds:
+        fail("player kit is missing the RecompLauncher data paths")
+
+
 def stage_kit(stage: Path, toolchain: Path) -> Path:
     kit = stage / "usr" / "kit"
     if stage.exists():
@@ -173,6 +188,7 @@ def stage_kit(stage: Path, toolchain: Path) -> Path:
         if src.exists():
             copy_item(src, kit / name)
     strip_disc(kit / "game.toml")
+    apply_data_patch(kit)
     emitters = kit / "psxrecomp" / "recompiler" / "build"
     emitters.mkdir(parents=True, exist_ok=True)
     for name in ("psxrecomp-game", "psxrecomp-bios"):
@@ -259,6 +275,7 @@ def stage_macos_app(stage: Path, toolchain: Path) -> Path:
         if src.exists():
             copy_item(src, kit / name)
     strip_disc(kit / "game.toml")
+    apply_data_patch(kit)
     emitters = kit / "psxrecomp" / "recompiler" / "build"
     emitters.mkdir(parents=True, exist_ok=True)
     for name in ("psxrecomp-game", "psxrecomp-bios"):
@@ -432,9 +449,14 @@ def smoke_tree(archive: Path, root: Path) -> None:
         for needed in (
             kit / "psxrecomp" / "runtime" / "include" / "build_manifest.h",
             kit / "psxrecomp" / "tools" / "build_provenance.py",
+            kit / "tools" / "apply_data_patch.py",
         ):
             if not needed.is_file():
                 fail(f"package is missing {needed.relative_to(kit)}")
+        main = (kit / "psxrecomp" / "runtime" / "src" / "main.cpp").read_text(encoding="utf-8")
+        binds = (kit / "psxrecomp" / "runtime" / "src" / "psx_keybinds.c").read_text(encoding="utf-8")
+        if "recomp_launcher_data_dir" not in main or "RECOMPLAUNCHER_DATA" not in binds:
+            fail("package sources are missing the RecompLauncher data paths")
         emitter_path = kit / "psxrecomp" / "recompiler" / "build" / "psxrecomp-game"
         kind = subprocess.check_output(["file", "-b", str(emitter_path)], text=True)
         if archive.name.endswith(".AppImage") and "ELF" not in kind:
