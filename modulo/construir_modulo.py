@@ -104,47 +104,129 @@ def sem_bom(origem: str, destino: str) -> str:
     return destino
 
 
-def sem_pilha_executavel(caminho: str) -> None:
-    """Drop the executable-stack bit that tcc writes on a Linux module.
+def _u(dados: bytearray, off: int, size: int) -> int:
+    return int.from_bytes(dados[off:off + size], "little")
 
-    Current glibc refuses to load a shared object whose PT_GNU_STACK segment
-    asks for an executable stack. The game module does not need one.
+
+def _por_u(dados: bytearray, off: int, size: int, valor: int) -> None:
+    dados[off:off + size] = valor.to_bytes(size, "little")
+
+
+def sem_pilha_executavel(caminho: str) -> None:
+    """Record a non-executable stack on a Linux module built by tcc.
+
+    TinyCC 0.9.27 writes no PT_GNU_STACK header. Current glibc then treats the
+    shared object as requiring an executable stack and refuses to load it.
+    The game module does not need an executable stack.
     """
     if WINDOWS:
         return
-    with open(caminho, "r+b") as handle:
+    with open(caminho, "rb") as handle:
         dados = bytearray(handle.read())
-    if dados[:4] != b"\x7fELF" or dados[5] != 1:
+    if dados[:4] != b"\x7fELF" or dados[5] != 1 or len(dados) < 64:
         return
     if dados[4] == 2:
-        phoff = int.from_bytes(dados[32:40], "little")
-        phentsize = int.from_bytes(dados[54:56], "little")
-        phnum = int.from_bytes(dados[56:58], "little")
-        flags_off = 4
+        largo, phoff_at, shoff_at = 8, 32, 40
+        phentsize_at, phnum_at, shentsize_at, shnum_at = 54, 56, 58, 60
+        flags_at, offset_at, filesz_at, memsz_at, align_at = 4, 8, 32, 40, 48
+        sh_offset_at = 24
     elif dados[4] == 1:
-        phoff = int.from_bytes(dados[28:32], "little")
-        phentsize = int.from_bytes(dados[42:44], "little")
-        phnum = int.from_bytes(dados[44:46], "little")
-        flags_off = 24
+        largo, phoff_at, shoff_at = 4, 28, 32
+        phentsize_at, phnum_at, shentsize_at, shnum_at = 42, 44, 46, 48
+        flags_at, offset_at, filesz_at, memsz_at, align_at = 24, 4, 16, 20, 28
+        sh_offset_at = 16
     else:
         return
+    phoff = _u(dados, phoff_at, largo)
+    shoff = _u(dados, shoff_at, largo)
+    phentsize = _u(dados, phentsize_at, 2)
+    phnum = _u(dados, phnum_at, 2)
+    shentsize = _u(dados, shentsize_at, 2)
+    shnum = _u(dados, shnum_at, 2)
+    if phentsize < align_at + largo or phnum == 0 or phnum == 0xFFFF:
+        return
+    if phoff + phnum * phentsize > len(dados):
+        return
+    pt_load = 1
     pt_gnu_stack = 0x6474E551
-    pf_x = 1
-    mudou = False
+    pf_r, pf_w, pf_x = 4, 2, 1
+    tabela_fim = phoff + phnum * phentsize
+    pilha = None
     for index in range(phnum):
         off = phoff + index * phentsize
-        if off < 0 or off + flags_off + 4 > len(dados):
-            return
-        if int.from_bytes(dados[off:off + 4], "little") != pt_gnu_stack:
-            continue
-        flags = int.from_bytes(dados[off + flags_off:off + flags_off + 4], "little")
+        if _u(dados, off, 4) == pt_gnu_stack:
+            pilha = off
+            break
+    if pilha is not None:
+        flags = _u(dados, pilha + flags_at, 4)
         if flags & pf_x:
-            flags &= ~pf_x
-            dados[off + flags_off:off + flags_off + 4] = flags.to_bytes(4, "little")
-            mudou = True
-    if mudou:
-        with open(caminho, "r+b") as handle:
-            handle.write(dados)
+            _por_u(dados, pilha + flags_at, 4, flags & ~pf_x)
+            with open(caminho, "wb") as handle:
+                handle.write(dados)
+        return
+
+    cabeca = bytearray(phentsize)
+    _por_u(cabeca, 0, 4, pt_gnu_stack)
+    _por_u(cabeca, flags_at, 4, pf_r | pf_w)
+    _por_u(cabeca, align_at, largo, 16)
+
+    inicios = []
+    if shoff >= tabela_fim:
+        inicios.append(shoff)
+    if shentsize and shnum and shoff + shnum * shentsize <= len(dados):
+        for index in range(1, shnum):
+            off = shoff + index * shentsize
+            inicio = _u(dados, off + sh_offset_at, largo)
+            if inicio >= tabela_fim:
+                inicios.append(inicio)
+    for index in range(phnum):
+        off = phoff + index * phentsize
+        inicio = _u(dados, off + offset_at, largo)
+        if inicio >= tabela_fim and _u(dados, off + filesz_at, largo):
+            inicios.append(inicio)
+    proximo = min(inicios) if inicios else len(dados)
+    folga = proximo - tabela_fim
+
+    if folga >= phentsize:
+        dados[tabela_fim:tabela_fim + phentsize] = cabeca
+    else:
+        dados[tabela_fim:tabela_fim] = cabeca
+        delta = phentsize
+        if shoff >= tabela_fim:
+            shoff += delta
+            _por_u(dados, shoff_at, largo, shoff)
+        if phoff >= tabela_fim:
+            phoff += delta
+            _por_u(dados, phoff_at, largo, phoff)
+        tabela_fim += delta
+        for index in range(phnum):
+            off = phoff + index * phentsize
+            inicio = _u(dados, off + offset_at, largo)
+            if inicio >= tabela_fim - delta:
+                _por_u(dados, off + offset_at, largo, inicio + delta)
+        if shentsize and shnum and shoff + shnum * shentsize <= len(dados):
+            for index in range(1, shnum):
+                off = shoff + index * shentsize
+                inicio = _u(dados, off + sh_offset_at, largo)
+                if inicio >= tabela_fim - delta:
+                    _por_u(dados, off + sh_offset_at, largo, inicio + delta)
+
+    _por_u(dados, phnum_at, 2, phnum + 1)
+    novo_fim = phoff + (phnum + 1) * phentsize
+    for index in range(phnum):
+        off = phoff + index * phentsize
+        if _u(dados, off, 4) != pt_load:
+            continue
+        inicio = _u(dados, off + offset_at, largo)
+        filesz = _u(dados, off + filesz_at, largo)
+        if inicio <= phoff and inicio + filesz < novo_fim and inicio + filesz >= phoff:
+            falta = novo_fim - (inicio + filesz)
+            _por_u(dados, off + filesz_at, largo, filesz + falta)
+            memsz = _u(dados, off + memsz_at, largo)
+            if memsz < filesz + falta:
+                _por_u(dados, off + memsz_at, largo, filesz + falta)
+    with open(caminho, "wb") as handle:
+        handle.write(dados)
 
 
 def verificar(runtime: str, modulo: str, cue: str) -> None:
