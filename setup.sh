@@ -142,6 +142,17 @@ PY
   export PSXRECOMP_TOOLCHAIN_DIR="$TC_PACK"
   export CC="$TC_PACK/bin/clang"
   export CXX="$TC_PACK/bin/clang++"
+  # The main configure finds zlib through the pack sysroot. The OpenBIOS
+  # emitter is a second CMake run and searches the host, which on a Steam Deck
+  # has the zlib library and no zlib.h. Point both runs at the pack copy.
+  if [ -f "$TC_PACK/deps/include/zlib.h" ]; then
+    export ZLIB_ROOT="$TC_PACK/deps"
+  elif [ -f "$TC_PACK/include/zlib.h" ]; then
+    export ZLIB_ROOT="$TC_PACK"
+  else
+    die "The compiler pack has no zlib headers." \
+      "Delete $TC_DIR and run the installer again."
+  fi
   PY="$TC_PACK/python/bin/python3"
   ok "portable build tools"
 }
@@ -404,6 +415,7 @@ else
     "$PY" "$CLI" rebuild --config game.toml --project-root . --build-dir build-release \
       --target psx-runtime --exe-basename ISSPro98Recomp --no-pgo \
       --cmake-extra=-DISS_GAME_MODULE=OFF \
+      --cmake-extra=-DZLIB_ROOT="$ZLIB_ROOT" \
       --cmake-extra=-DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON \
       --cmake-extra=-DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON
     [ -x "$EXE" ] || die "The build finished, but the executable is missing:" " $EXE"
