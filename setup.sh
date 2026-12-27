@@ -370,6 +370,11 @@ ok "disc checked: SLES-01218"
 
 recuar() {
   warn "$1"
+  if [ "$ARCH" != x86_64 ]; then
+    die "$1" \
+      "The game module did not run with the bundled tcc." \
+      "Linux ARM64 installs with that tcc. It does not switch to the x86 clang build."
+  fi
   warn "I will install again by compiling with clang."
   cp -f "$LOG" "$ROOT/setup-tcc.log" 2>/dev/null || true
   cd "$ROOT"

@@ -20,6 +20,8 @@ copy_package() {
     if [ "$base" = "build-release" ]; then
       mkdir -p "$DEST/build-release"
       cp -a "$src"/. "$DEST/build-release/"
+      # The compiled game module belongs to the executable that loads it.
+      rm -f "$DEST/build-release/isspro_jogo.so" "$DEST/build-release/isspro_jogo.so.abi"
     else
       rm -rf "$DEST/$base"
       cp -a "$src" "$DEST/$base"
@@ -42,6 +44,10 @@ if [ "$DEST" != "$HERE" ]; then
   fi
   if [ "$need_copy" = 0 ] && [ -f "$HERE/psxrecomp/psxrecomp_cli.py" ] \
     && ! cmp -s "$HERE/psxrecomp/psxrecomp_cli.py" "$DEST/psxrecomp/psxrecomp_cli.py"; then
+    need_copy=1
+  fi
+  if [ "$need_copy" = 0 ] && [ -f "$HERE/build-release/modulo/iss_modulo.h" ] \
+    && ! cmp -s "$HERE/build-release/modulo/iss_modulo.h" "$DEST/build-release/modulo/iss_modulo.h"; then
     need_copy=1
   fi
   if [ "$need_copy" = 1 ]; then

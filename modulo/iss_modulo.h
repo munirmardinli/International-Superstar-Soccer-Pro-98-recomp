@@ -21,12 +21,15 @@
  X(g_debug_last_store_pc) \
  X(g_dirty_ram_exec_page_bitmap) \
  X(g_dispatch_static_hits) \
+ X(g_dma_exec_depth) \
  X(g_ds_recording) \
  X(g_event_step_conservative) \
  X(g_exc_escape_reason) \
  X(g_exception_real_epc) \
+ X(g_guest_last_store_addr) \
  X(g_guest_last_store_val) \
  X(g_guest_store_count) \
+ X(g_host_store_depth) \
  X(g_idle_skip_count) \
  X(g_idle_skip_cycles) \
  X(g_idle_skip_enabled) \
@@ -72,6 +75,7 @@
  X(g_psx_memory_sr_ptr) \
  X(g_psx_memory_width_stats) \
  X(g_psx_mod_guest_functions) \
+ X(g_psx_overlay_watch_bitmap) \
  X(g_psx_precise_slice) \
  X(g_psx_ram) \
  X(g_psx_ram_mask) \
@@ -79,6 +83,7 @@
  X(g_psx_render_pass_active) \
  X(g_psx_scratchpad) \
  X(g_psx_text_write_hi) \
+ X(g_psx_text_write_lo) \
  X(g_psx_track_last_store) \
  X(g_ram_read_watch_active) \
  X(g_rfe_escape_pending) \
@@ -108,6 +113,7 @@
  X(debug_server_cyc_observe) \
  X(debug_server_log_probe) \
  X(debug_server_trace_dispatch) \
+ X(debug_server_trace_write_check) \
  X(dirty_ram_dispatch) \
  X(dirty_ram_dispatch_game_direct) \
  X(dirty_ram_is_dirty) \
@@ -139,6 +145,7 @@
  X(gte_write_data) \
  X(gte_ws_configure_dome_sites) \
  X(gte_ws_set_suppress) \
+ X(psx_advance_cycles_slow) \
  X(psx_arith_overflow) \
  X(psx_bail_record) \
  X(psx_break) \
@@ -148,6 +155,7 @@
  X(psx_cyc_load_word_timing_only) \
  X(psx_datashard_enter) \
  X(psx_datashard_ret) \
+ X(psx_devices_service_to_now) \
  X(psx_dispatch) \
  X(psx_dispatch_call) \
  X(psx_game_option_store) \
@@ -168,6 +176,7 @@
  X(psx_mult_latency_u) \
  X(psx_native_bad_entry) \
  X(psx_native_instruction_count_add) \
+ X(psx_read_byte) \
  X(psx_read_half) \
  X(psx_read_word) \
  X(psx_restore_state_escape) \
@@ -177,6 +186,9 @@
  X(psx_unknown_dispatch) \
  X(psx_vsync_query_hle_enter) \
  X(psx_vsync_query_hle_try) \
+ X(psx_write_byte) \
+ X(psx_write_half) \
+ X(psx_write_word) \
  X(psx_ws_angle_widen) \
  X(psx_ws_aspect_cone_result) \
  X(psx_ws_backdrop_value) \

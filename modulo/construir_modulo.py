@@ -188,6 +188,76 @@ def sem_pilha_executavel(caminho: str) -> None:
         handle.write(dados)
 
 
+def simbolos_indefinidos(caminho: str) -> list[str]:
+    """Undefined dynamic symbols of a Linux ELF shared object."""
+    dados = open(caminho, "rb").read()
+    if dados[:4] != b"\x7fELF" or dados[5] != 1:
+        return []
+    largo = 8 if dados[4] == 2 else 4 if dados[4] == 1 else 0
+    if not largo:
+        return []
+    if largo == 8:
+        shoff = _u(dados, 40, 8)
+        shentsize, shnum, shstrndx = _u(dados, 58, 2), _u(dados, 60, 2), _u(dados, 62, 2)
+        sym_size, nome_at, shndx_at = 24, 0, 6
+    else:
+        shoff = _u(dados, 32, 4)
+        shentsize, shnum, shstrndx = _u(dados, 46, 2), _u(dados, 48, 2), _u(dados, 50, 2)
+        sym_size, nome_at, shndx_at = 16, 0, 14
+    if shentsize < (64 if largo == 8 else 40) or shnum == 0 or shoff + shnum * shentsize > len(dados):
+        return []
+
+    def secao(index: int) -> tuple[int, int, int, int]:
+        off = shoff + index * shentsize
+        if largo == 8:
+            return _u(dados, off + 4, 4), _u(dados, off + 24, 8), _u(dados, off + 32, 8), _u(dados, off + 56, 8)
+        return _u(dados, off + 4, 4), _u(dados, off + 16, 4), _u(dados, off + 20, 4), _u(dados, off + 36, 4)
+
+    nomes: list[str] = []
+    for index in range(shnum):
+        tipo, _offset, _size, _entsize = secao(index)
+        if tipo != 11:  # SHT_DYNSYM
+            continue
+        _tipo, sym_off, sym_size_sec, sym_ent = secao(index)
+        link = _u(dados, shoff + index * shentsize + (40 if largo == 8 else 24), 4)
+        if sym_ent < sym_size or link >= shnum:
+            continue
+        _stipo, str_off, str_size, _sent = secao(link)
+        if sym_off + sym_size_sec > len(dados) or str_off + str_size > len(dados):
+            continue
+        tabela = dados[str_off:str_off + str_size]
+        for pos in range(sym_off, sym_off + sym_size_sec, sym_ent):
+            if _u(dados, pos + shndx_at, 2) != 0:
+                continue
+            nome_off = _u(dados, pos + nome_at, 4)
+            if nome_off >= len(tabela):
+                continue
+            fim = tabela.find(b"\0", nome_off)
+            nome = tabela[nome_off:fim if fim >= 0 else len(tabela)].decode("ascii", "replace")
+            if nome:
+                nomes.append(nome)
+    return nomes
+
+
+def checar_simbolos(caminho: str) -> None:
+    """tcc -shared leaves runtime symbols unresolved. The loader then refuses the module."""
+    if WINDOWS:
+        return
+    faltando = [
+        nome for nome in simbolos_indefinidos(caminho)
+        if not nome.startswith("iss_p_")
+        and (
+            nome.startswith(("psx_", "g_", "gte_", "debug_", "dirty_", "fntrace_"))
+            or nome in ("i_mask", "s_frame_count", "debug_cpu_ptr")
+        )
+    ]
+    if faltando:
+        falha(
+            "The game module still needs runtime symbols the loader cannot find:",
+            *faltando[:12],
+        )
+
+
 def verificar(runtime: str, modulo: str, cue: str) -> None:
     exe = os.path.join(runtime, "ISSPro98Recomp" + (".exe" if WINDOWS else ""))
     if not os.path.isfile(exe):
@@ -367,6 +437,7 @@ def main() -> None:
         ]
         falha("tcc could not link the game module:", *linhas)
     sem_pilha_executavel(tmp)
+    checar_simbolos(tmp)
     try:
         os.remove(saida + ".abi")
     except OSError:

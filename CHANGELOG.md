@@ -9,6 +9,9 @@
 - The Linux clang install finds zlib in the compiler pack. The OpenBIOS configure no longer needs zlib headers on the computer.
 - Linux ARM64 has its own AppImage, `ISSPro98Recomp-v0.1.1-linux-arm64.AppImage`. The Steam Deck file stays `steamdeck-x86_64`. An x86_64 AppImage does not run on ARM64.
 - Linux ARM64 patches the bundled TinyCC so it can link the game module as a shared library. TinyCC 0.9.27 leaves that unfinished on aarch64, and the package self-test stopped at that link.
+- The Linux game module binds the memory and cycle symbols the generated code uses, including `psx_write_word`. The first start no longer stops because the loader cannot find that symbol.
+- On Linux ARM64, a failed module install reports that failure. It does not continue with the x86 clang build.
+- A new Linux package replaces the previously compiled game module, so the installer prepares it again for the new executable.
 
 ## 0.1.0
 
