@@ -166,6 +166,7 @@ if [ "$MONTAR" = 1 ]; then
   "$PY" "$CLI" rebuild --config game.toml --project-root "$ROOT" --build-dir build-release \
     --target psx-runtime --exe-basename ISSPro98Recomp --no-pgo \
     --cmake-extra=-DISS_GAME_MODULE=ON \
+    --cmake-extra=-DSDL_X11_XTEST=OFF \
     --cmake-extra=-DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON \
     --cmake-extra=-DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON
   [ -x "$EXE" ] || die "The build finished, but the executable is missing:" " $EXE"
@@ -416,6 +417,7 @@ else
     "$PY" "$CLI" rebuild --config game.toml --project-root . --build-dir build-release \
       --target psx-runtime --exe-basename ISSPro98Recomp --no-pgo \
       --cmake-extra=-DISS_GAME_MODULE=OFF \
+      --cmake-extra=-DSDL_X11_XTEST=OFF \
       --cmake-extra=-DZLIB_ROOT="$ZLIB_ROOT" \
       --cmake-extra=-DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON \
       --cmake-extra=-DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON

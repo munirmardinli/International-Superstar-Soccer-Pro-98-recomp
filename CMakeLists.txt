@@ -56,6 +56,12 @@ if(NOT _iss_marker EQUAL 0)
   message(FATAL_ERROR "Could not set the game-module build marker:\n${_iss_marker_out}${_iss_marker_err}")
 endif()
 
+# SDL3 stops Linux configure when the XTEST development files are missing.
+# This title does not need that X11 extension, so the build does not require it.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(SDL_X11_XTEST OFF CACHE BOOL "Build SDL with X11 XTEST" FORCE)
+endif()
+
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
 psxrecomp_add_title()
 
