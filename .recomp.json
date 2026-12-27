@@ -1,0 +1,37 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "International Superstar Soccer Pro '98",
+  "wikidata": "Q1991333",
+  "system": "PS1",
+  "type": "recomp",
+  "original": {
+    "region": "Europe",
+    "serial": "SLES-01218",
+    "sha1": "9948c5d70ab0ab7f4806c65116bdcfe07af4a925"
+  },
+  "project": "International Superstar Soccer Pro '98 Recompiled",
+  "status": "in-progress",
+  "targets": ["Linux", "Steam Deck", "macOS"],
+  "toolchain": "Psxrecomp",
+  "approach": "Static recompilation of the Europe PS1 release with PSXRecomp. The player builds the game from their own copy. OpenBIOS is included.",
+  "maintainers": [
+    {
+      "name": "munirmardinli",
+      "link": "https://github.com/munirmardinli"
+    }
+  ],
+  "links": [
+    {
+      "label": "RecompLauncher",
+      "url": "https://recomplauncher.com"
+    }
+  ],
+  "launchers": [
+    {
+      "path": "recomplauncher.json",
+      "in": "repo",
+      "format": "recomplauncher"
+    }
+  ],
+  "notes": "Europe release only, serial SLES-01218. The SHA-1 is the Redump data track. Public packages exist for Linux, Steam Deck, and macOS on Apple Silicon. The handbook does not claim a full match yet. A first start on a Steam Deck, the RecompLauncher interface, and netplay are still unchecked. Other regions are not this title."
+}
