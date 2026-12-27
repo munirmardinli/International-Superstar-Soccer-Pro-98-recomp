@@ -4,6 +4,11 @@
 The pinned framework stages an x86_64 Linux Python and x86_64 musl headers.
 On aarch64 this script keeps the same layout and substitutes the matching
 Python build and musl architecture. The framework pin itself stays unchanged.
+
+TinyCC 0.9.27 on aarch64 still refuses `-shared` (`DLLs unimplemented!`) and
+writes absolute addresses that a shared library cannot keep under ASLR. The
+game module is a `.so`, so this script patches that aarch64 tcc before it is
+built. The x86_64 bundle stays on the unmodified framework path.
 """
 from __future__ import annotations
 
@@ -35,6 +40,209 @@ def linux_musl_arch() -> str:
     raise SystemExit(f"unsupported Linux architecture for the bundled tcc: {machine}")
 
 
+def _replace_once(path: str, old: str, new: str) -> None:
+    text = Path(path).read_text(encoding="utf-8")
+    if old not in text:
+        raise SystemExit(f"TinyCC source no longer matches the aarch64 shared-library patch: {path}")
+    Path(path).write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def patch_tcc_aarch64_shared(tcc_src: str) -> None:
+    """Give TinyCC 0.9.27 aarch64 the shared-library support the game module needs."""
+    link = os.path.join(tcc_src, "arm64-link.c")
+    elf = os.path.join(tcc_src, "tccelf.c")
+    gen = os.path.join(tcc_src, "arm64-gen.c")
+
+    _replace_once(
+        link,
+        """    if (s1->output_type == TCC_OUTPUT_DLL)
+        tcc_error("DLLs unimplemented!");
+
+    if (plt->data_offset == 0) {""",
+        """    if (plt->data_offset == 0) {""",
+    )
+    _replace_once(
+        link,
+        "void relocate_init(Section *sr) {}\n",
+        """static ElfW_Rel *qrel; /* ptr to next reloc entry reused */
+
+void relocate_init(Section *sr)
+{
+    qrel = (ElfW_Rel *) sr->data;
+}
+""",
+    )
+    _replace_once(
+        link,
+        """void relocate(TCCState *s1, ElfW_Rel *rel, int type, unsigned char *ptr, addr_t addr, addr_t val)
+{
+    int sym_index = ELFW(R_SYM)(rel->r_info);
+#ifdef DEBUG_RELOC
+    ElfW(Sym) *sym = &((ElfW(Sym) *)symtab_section->data)[sym_index];
+#endif
+
+    switch(type) {
+        case R_AARCH64_ABS64:
+            write64le(ptr, val);
+            return;
+        case R_AARCH64_ABS32:
+            write32le(ptr, val);
+            return;
+	case R_AARCH64_PREL32:
+	    write32le(ptr, val - addr);
+	    return;""",
+        """void relocate(TCCState *s1, ElfW_Rel *rel, int type, unsigned char *ptr, addr_t addr, addr_t val)
+{
+    int sym_index = ELFW(R_SYM)(rel->r_info), esym_index;
+#ifdef DEBUG_RELOC
+    ElfW(Sym) *sym = &((ElfW(Sym) *)symtab_section->data)[sym_index];
+#endif
+
+    switch(type) {
+        case R_AARCH64_ABS64:
+            if (s1->output_type == TCC_OUTPUT_DLL) {
+                esym_index = get_sym_attr(s1, sym_index, 0)->dyn_index;
+                qrel->r_offset = rel->r_offset;
+                if (esym_index) {
+                    qrel->r_info = ELFW(R_INFO)(esym_index, R_AARCH64_ABS64);
+                    qrel->r_addend = rel->r_addend;
+                    qrel++;
+                    break;
+                } else {
+                    qrel->r_info = ELFW(R_INFO)(0, R_AARCH64_RELATIVE);
+                    qrel->r_addend = read64le(ptr) + val;
+                    qrel++;
+                }
+            }
+            write64le(ptr, val);
+            return;
+        case R_AARCH64_ABS32:
+            if (s1->output_type == TCC_OUTPUT_DLL) {
+                qrel->r_offset = rel->r_offset;
+                qrel->r_info = ELFW(R_INFO)(0, R_AARCH64_RELATIVE);
+                qrel->r_addend = (int)read32le(ptr) + val;
+                qrel++;
+            }
+            write32le(ptr, val);
+            return;
+	case R_AARCH64_PREL32:
+            if (s1->output_type == TCC_OUTPUT_DLL) {
+                esym_index = get_sym_attr(s1, sym_index, 0)->dyn_index;
+                if (esym_index) {
+                    qrel->r_offset = rel->r_offset;
+                    qrel->r_info = ELFW(R_INFO)(esym_index, R_AARCH64_PREL32);
+                    qrel->r_addend = (int)read32le(ptr) + rel->r_addend;
+                    qrel++;
+                    break;
+                }
+            }
+	    write32le(ptr, val - addr);
+	    return;""",
+    )
+    _replace_once(
+        elf,
+        """#elif defined(TCC_TARGET_X86_64)
+        case R_X86_64_32:
+        case R_X86_64_32S:
+        case R_X86_64_64:
+#endif
+            count++;
+            break;
+#if defined(TCC_TARGET_I386)
+        case R_386_PC32:
+#elif defined(TCC_TARGET_X86_64)
+        case R_X86_64_PC32:
+#endif""",
+        """#elif defined(TCC_TARGET_X86_64)
+        case R_X86_64_32:
+        case R_X86_64_32S:
+        case R_X86_64_64:
+#elif defined(TCC_TARGET_ARM64)
+        case R_AARCH64_ABS32:
+        case R_AARCH64_ABS64:
+#endif
+            count++;
+            break;
+#if defined(TCC_TARGET_I386)
+        case R_386_PC32:
+#elif defined(TCC_TARGET_X86_64)
+        case R_X86_64_PC32:
+#elif defined(TCC_TARGET_ARM64)
+        case R_AARCH64_PREL32:
+#endif""",
+    )
+    _replace_once(
+        elf,
+        """#ifdef TCC_TARGET_X86_64
+    write64le(s1->got->data + offset, sym->st_value);
+#else
+    write32le(s1->got->data + offset, sym->st_value);
+#endif""",
+        """#if PTR_SIZE == 8
+    write64le(s1->got->data + offset, sym->st_value);
+#else
+    write32le(s1->got->data + offset, sym->st_value);
+#endif""",
+    )
+    _replace_once(
+        gen,
+        """static void arm64_sym(int r, Sym *sym, unsigned long addend)
+{
+    // Currently TCC's linker does not generate COPY relocations for
+    // STT_OBJECTs when tcc is invoked with "-run". This typically
+    // results in "R_AARCH64_ADR_PREL_PG_HI21 relocation failed" when
+    // a program refers to stdin. A workaround is to avoid that
+    // relocation and use only relocations with unlimited range.
+    int avoid_adrp = 1;
+
+    if (avoid_adrp || sym->a.weak) {
+        // (GCC uses a R_AARCH64_ABS64 in this case.)
+        greloca(cur_text_section, sym, ind, R_AARCH64_MOVW_UABS_G0_NC, addend);
+        o(0xd2800000 | r); // mov x(rt),#0,lsl #0
+        greloca(cur_text_section, sym, ind, R_AARCH64_MOVW_UABS_G1_NC, addend);
+        o(0xf2a00000 | r); // movk x(rt),#0,lsl #16
+        greloca(cur_text_section, sym, ind, R_AARCH64_MOVW_UABS_G2_NC, addend);
+        o(0xf2c00000 | r); // movk x(rt),#0,lsl #32
+        greloca(cur_text_section, sym, ind, R_AARCH64_MOVW_UABS_G3, addend);
+        o(0xf2e00000 | r); // movk x(rt),#0,lsl #48
+    }
+    else {
+        greloca(cur_text_section, sym, ind, R_AARCH64_ADR_PREL_PG_HI21, addend);
+        o(0x90000000 | r);
+        greloca(cur_text_section, sym, ind, R_AARCH64_ADD_ABS_LO12_NC, addend);
+        o(0x91000000 | r | r << 5);
+    }
+}""",
+        """static void arm64_sym(int r, Sym *sym, unsigned long addend)
+{
+    /* Shared libraries move under ASLR. Non-static addresses go through the
+       GOT; static addresses stay PC-relative. Absolute MOVW immediates from
+       0.9.27 keep the link-time address and break after dlopen. */
+    long off = (long)addend;
+
+    if (!(sym->type.t & VT_STATIC)) {
+        greloca(cur_text_section, sym, ind, R_AARCH64_ADR_GOT_PAGE, 0);
+        o(0x90000000 | r); /* adrp xr, #:got:sym */
+        greloca(cur_text_section, sym, ind, R_AARCH64_LD64_GOT_LO12_NC, 0);
+        o(0xf9400000 | r | (r << 5)); /* ldr xr, [xr, #:got_lo12:sym] */
+        if (off > 0 && off < 0x1000)
+            o(0x91000000 | r | (r << 5) | ((unsigned)off << 10)); /* add xr, xr, #off */
+        else if (off < 0 && -off < 0x1000)
+            o(0xd1000000 | r | (r << 5) | ((unsigned)(-off) << 10)); /* sub xr, xr, #off */
+        else if (off) {
+            arm64_movimm(30, addend);
+            o(0x8b1e0000 | r | (r << 5)); /* add xr, xr, x30 */
+        }
+    } else {
+        greloca(cur_text_section, sym, ind, R_AARCH64_ADR_PREL_PG_HI21, addend);
+        o(0x90000000 | r);
+        greloca(cur_text_section, sym, ind, R_AARCH64_ADD_ABS_LO12_NC, addend);
+        o(0x91000000 | r | (r << 5));
+    }
+}""",
+    )
+
+
 def stage_linux_tcc(release_stage, toolchain, dl_cache, pins, log=print) -> None:
     """Build pinned TinyCC and stage musl headers for this machine."""
     musl_arch = linux_musl_arch()
@@ -51,6 +259,9 @@ def stage_linux_tcc(release_stage, toolchain, dl_cache, pins, log=print) -> None
     top = "tcc-" + pins["tcc_version"]
     release_stage._extract_tar_top_level(src, work, top)
     tcc_src = os.path.join(work, top)
+    if musl_arch == "aarch64":
+        patch_tcc_aarch64_shared(tcc_src)
+        log("Patched TinyCC 0.9.27 for aarch64 shared libraries")
     inst = os.path.join(work, "inst")
     cc = os.environ.get("CC", "cc")
     release_stage._run_build(

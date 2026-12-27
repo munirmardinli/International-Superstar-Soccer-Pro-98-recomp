@@ -360,7 +360,12 @@ def main() -> None:
     except OSError as exc:
         falha("Could not run tcc (%s): %s" % (tcc, exc))
     if result.returncode != 0 or not os.path.isfile(tmp):
-        falha("tcc could not link the game module:", *(result.stderr or result.stdout or "").splitlines()[-15:])
+        detalhe = (result.stderr or result.stdout or "").strip()
+        linhas = detalhe.splitlines()[-15:] if detalhe else [
+            "tcc exited with code %s and wrote no diagnostic." % result.returncode,
+            "expected output: %s" % tmp,
+        ]
+        falha("tcc could not link the game module:", *linhas)
     sem_pilha_executavel(tmp)
     try:
         os.remove(saida + ".abi")

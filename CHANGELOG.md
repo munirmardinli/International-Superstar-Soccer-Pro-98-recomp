@@ -8,6 +8,7 @@
 - The repository records the `psxrecomp` and `recomp-ui` submodules at the commits in `framework_pins.txt`.
 - The Linux clang install finds zlib in the compiler pack. The OpenBIOS configure no longer needs zlib headers on the computer.
 - Linux ARM64 has its own AppImage, `ISSPro98Recomp-v0.1.1-linux-arm64.AppImage`. The Steam Deck file stays `steamdeck-x86_64`. An x86_64 AppImage does not run on ARM64.
+- Linux ARM64 patches the bundled TinyCC so it can link the game module as a shared library. TinyCC 0.9.27 leaves that unfinished on aarch64, and the package self-test stopped at that link.
 
 ## 0.1.0
 
