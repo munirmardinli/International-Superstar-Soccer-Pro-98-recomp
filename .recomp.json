@@ -33,5 +33,5 @@
       "format": "recomplauncher"
     }
   ],
-  "notes": "Europe release only, serial SLES-01218. The SHA-1 is the Redump data track. Public packages exist for Linux, Steam Deck, and macOS on Apple Silicon. The handbook does not claim a full match yet. A first start on a Steam Deck, the RecompLauncher interface, and netplay are still unchecked. Other regions are not this title."
+  "notes": "Europe release only, serial SLES-01218. The SHA-1 is the Redump data track. Linux x86_64 and Steam Deck use the steamdeck-x86_64 AppImage. Linux ARM64 uses the linux-arm64 AppImage. macOS is Apple Silicon. The handbook does not claim a full match yet. A first start on a Steam Deck, the RecompLauncher interface, and netplay are still unchecked. Other regions are not this title."
 }

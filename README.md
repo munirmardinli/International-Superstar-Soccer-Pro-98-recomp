@@ -28,13 +28,13 @@ Saves and settings stay next to the program, except under RecompLauncher, which 
 
 ## Build
 
-The Linux, Steam Deck, and macOS builds do not take a disc. Do not commit a dump or the generated C. On Linux and Steam Deck, the AppImage opens the installer and builds the game from your own cue. On macOS, the first start does that.
+The Linux, Steam Deck, and macOS builds do not take a disc. Do not commit a dump or the generated C. On Linux x86_64, Linux ARM64, and Steam Deck, the AppImage opens the installer and builds the game from your own cue. On macOS, the first start does that.
 
 ```sh
 git submodule update --init --recursive
 ./build-macos.sh
 ```
 
-GitHub CI is `.github/workflows/steamdeck.yml` and `.github/workflows/macos.yml`: they check the repository and build the packages, and they never need a disc. The Linux and Steam Deck package is `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. Open it, and the first start uses the Python and tcc inside the package and installs nothing on SteamOS. The macOS release is the disk image. See [docs/RELEASING.md](docs/RELEASING.md) and [docs/BUILDING.md](docs/BUILDING.md).
+GitHub CI is `.github/workflows/steamdeck.yml`, `.github/workflows/linux-arm64.yml`, and `.github/workflows/macos.yml`: they check the repository and build the packages, and they never need a disc. The Linux and Steam Deck package is `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. Linux ARM64, including Ubuntu on an Apple Silicon Mac, uses `ISSPro98Recomp-v<version>-linux-arm64.AppImage`. Open the file that matches the machine. The first start uses the Python and tcc inside the package. The x86_64 package installs nothing on SteamOS. The macOS release is the disk image. See [docs/RELEASING.md](docs/RELEASING.md) and [docs/BUILDING.md](docs/BUILDING.md).
 
 `patches/recomplauncher-data-paths.patch` is applied on configure when it is missing. Only when `RECOMPLAUNCHER_DATA` is set, settings, saves, mods, caches, and logs are written there. A start without that variable keeps the usual folders next to the program.

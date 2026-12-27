@@ -34,14 +34,23 @@ A different dump may or may not boot. For further work, start with this exact Eu
 
 ## Linux and Steam Deck
 
-The Linux and Steam Deck release is `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`. `<version>` is the number in `VERSION`. GitHub builds it without a disc. The package already contains the executable, Python, and tcc.
+Pick the AppImage for the machine. `<version>` is the number in `VERSION`. GitHub builds both files without a disc. Each package already contains the executable, Python, and tcc.
+
+| Machine | File |
+| --- | --- |
+| Linux x86_64 and Steam Deck | `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage` |
+| Linux ARM64, including Ubuntu on an Apple Silicon Mac | `ISSPro98Recomp-v<version>-linux-arm64.AppImage` |
+
+The other architecture stops with `Exec format error`.
 
 1. Make the AppImage executable and open it:
 
 ```sh
-chmod +x ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage
-./ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage
+chmod +x ISSPro98Recomp-v<version>-linux-arm64.AppImage
+./ISSPro98Recomp-v<version>-linux-arm64.AppImage
 ```
+
+On x86_64 and Steam Deck, use the `steamdeck-x86_64` file in the same two commands.
 
 2. The first start copies the files to `~/iss-pro-98` and opens the installer.
 3. Choose the `.cue`, the `.bin`, the `.zip`, or the folder that holds the `.cue` and the `.bin`. The installer copies the game into the package `disc` folder. Your original file is not changed.

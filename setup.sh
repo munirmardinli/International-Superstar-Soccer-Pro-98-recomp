@@ -108,7 +108,8 @@ preparar_ferramentas_clang() {
   TC_ASSET="cmake-clang-v1-linux-x64.zip"
   TC_URL="https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/releases/download/v1.0.14/$TC_ASSET"
   if [ "$OS" != Linux ] || [ "$ARCH" != x86_64 ]; then
-    die "The clang fallback of this package is for 64-bit Linux." \
+    die "The clang fallback of this package is for 64-bit x86 Linux." \
+      "On Linux ARM64, use the linux-arm64 AppImage and the bundled tcc." \
       "On a Mac, use the macOS disk image."
   fi
   if [ ! -x "$TC_PACK/bin/cmake" ]; then

@@ -1,4 +1,4 @@
-# Publishes the GitHub release after the Steam Deck and macOS player kits both succeed.
+# Publishes the GitHub release after the Steam Deck, Linux ARM64, and macOS player kits succeed.
 # A disc is never built, uploaded, or attached.
 name: Release
 
@@ -10,7 +10,7 @@ on:
         required: false
         default: ""
   workflow_run:
-    workflows: [Steam Deck, macOS]
+    workflows: [Steam Deck, Linux ARM64, macOS]
     types: [completed]
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Wait until Steam Deck and macOS both succeeded
+      - name: Wait until Steam Deck, Linux ARM64, and macOS succeeded
         id: ready
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,11 +45,13 @@ jobs:
           sha="${{ github.event.workflow_run.head_sha || github.sha }}"
           steamdeck_id="$(gh run list --workflow steamdeck.yml --commit "$sha" --json databaseId,conclusion,status \
             --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty')"
+          arm_id="$(gh run list --workflow linux-arm64.yml --commit "$sha" --json databaseId,conclusion,status \
+            --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty')"
           macos_id="$(gh run list --workflow macos.yml --commit "$sha" --json databaseId,conclusion,status \
             --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty')"
-          if [ -z "$steamdeck_id" ] || [ -z "$macos_id" ]; then
+          if [ -z "$steamdeck_id" ] || [ -z "$arm_id" ] || [ -z "$macos_id" ]; then
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              echo "Steam Deck and macOS must both succeed for $sha before a release."
+              echo "Steam Deck, Linux ARM64, and macOS must all succeed for $sha before a release."
               exit 1
             fi
             echo "Waiting for the other platform build of $sha."
@@ -57,10 +59,11 @@ jobs:
             exit 0
           fi
           echo "steamdeck_id=$steamdeck_id" >> "$GITHUB_OUTPUT"
+          echo "arm_id=$arm_id" >> "$GITHUB_OUTPUT"
           echo "macos_id=$macos_id" >> "$GITHUB_OUTPUT"
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      - name: Download both player kits
+      - name: Download the player kits
         if: steps.ready.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,6 +71,7 @@ jobs:
           set -eu
           mkdir -p dist-release
           gh run download "${{ steps.ready.outputs.steamdeck_id }}" --name release-steamdeck --dir dist-release
+          gh run download "${{ steps.ready.outputs.arm_id }}" --name release-linux-arm64 --dir dist-release
           gh run download "${{ steps.ready.outputs.macos_id }}" --name release-macos --dir dist-release
           find dist-release -type f | sort
 
@@ -87,8 +91,9 @@ jobs:
             exit 1
           fi
           steamdeck="$(find dist-release -name "ISSPro98Recomp-v${version}-steamdeck-x86_64.AppImage" | head -n 1)"
+          linux_arm="$(find dist-release -name "ISSPro98Recomp-v${version}-linux-arm64.AppImage" | head -n 1)"
           macos_dmg="$(find dist-release -name "ISSPro98Recomp-v${version}-macos-*.dmg" | head -n 1)"
-          for asset in "$steamdeck" "$macos_dmg"; do
+          for asset in "$steamdeck" "$linux_arm" "$macos_dmg"; do
             if [ ! -f "$asset" ]; then
               echo "missing $asset"
               exit 1
@@ -117,10 +122,12 @@ jobs:
           fi
           gh release upload "$tag" \
             "$steamdeck" \
+            "$linux_arm" \
             "$macos_dmg" \
             --clobber
           keep="
           $(basename "$steamdeck")
+          $(basename "$linux_arm")
           $(basename "$macos_dmg")
           "
           gh release view "$tag" --json assets --jq '.assets[].name' | while IFS= read -r name; do

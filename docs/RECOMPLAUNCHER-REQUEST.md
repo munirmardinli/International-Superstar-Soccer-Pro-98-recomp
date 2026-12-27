@@ -15,8 +15,8 @@ Please list this recomp:
 - Console: PlayStation
 - Original release: Europe, SLES-01218
 - Repository: https://github.com/munirmardinli/iss-pro-98-recomp
-- Systems: Steam Deck and macOS
-- Release files: `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`, `ISSPro98Recomp-v<version>-macos-arm64.dmg`. `<version>` is the number in `VERSION`.
+- Systems: Steam Deck, Linux ARM64, and macOS
+- Release files: `ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage`, `ISSPro98Recomp-v<version>-linux-arm64.AppImage`, `ISSPro98Recomp-v<version>-macos-arm64.dmg`. `<version>` is the number in `VERSION`.
 - Toolchain: PSXRecomp
 - Player copy: own dump of SLES-01218. BIN/CUE (the `.cue`, with both audio tracks beside it), CHD, or ISO
 - BIOS: OpenBIOS is bundled. No retail BIOS and no disc are in the release

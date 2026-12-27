@@ -2,7 +2,7 @@
 
 The build does not take a disc. The repository does not contain the game, and the build does not put a disc into Git.
 
-The player build is the Linux and Steam Deck AppImage and the macOS disk image. GitHub packs the AppImage. On a Mac, pack the disk image with `./build-macos.sh`.
+The player build is the Linux AppImage and the macOS disk image. GitHub packs the x86_64 AppImage and the ARM64 AppImage. On a Mac, pack the disk image with `./build-macos.sh`.
 
 ## Get the source
 
@@ -44,6 +44,33 @@ The script writes the macOS disk image into `dist/`. No disc is used.
 The first start copies the files to `~/iss-pro-98` and opens the installer. The player chooses their own copy. The install translates that disc and compiles only the game module. It installs no packages.
 
 The first package run takes a while, because it downloads the compiler pack used to build the executable. Later runs are shorter if `build/player-kit/` stays in place.
+
+## Linux ARM64
+
+`.github/workflows/linux-arm64.yml` builds the same kind of package on `ubuntu-26.04-arm` and packs `dist/ISSPro98Recomp-v<version>-linux-arm64.AppImage`. There is no portable compiler pack for Linux ARM64, so that build uses the compiler on the machine. The finished AppImage still carries Python and tcc. The player install compiles the game module with that tcc and does not download a compiler pack.
+
+On Ubuntu aarch64:
+
+```sh
+sudo apt update
+sudo apt install -y build-essential cmake ninja-build pkg-config clang python3 \
+  zlib1g-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+  libxfixes-dev libxss-dev libxkbcommon-dev libwayland-dev \
+  libdbus-1-dev libudev-dev libasound2-dev libpulse-dev \
+  libdrm-dev libgbm-dev file curl
+git submodule update --init --recursive
+python3 tools/release.py
+```
+
+That writes `dist/ISSPro98Recomp-v<version>-linux-arm64.AppImage`. Then:
+
+```sh
+chmod +x dist/ISSPro98Recomp-v<version>-linux-arm64.AppImage
+./dist/ISSPro98Recomp-v<version>-linux-arm64.AppImage
+```
+
+If the AppImage cannot mount, start it with `APPIMAGE_EXTRACT_AND_RUN=1`. The first start copies the files to `~/iss-pro-98` and opens the installer. Choose your own cue there.
 
 `title.toml` sets `bios_stems = ["OpenBIOS"]`. The player kit uses OpenBIOS. A retail BIOS is not required and is never packaged.
 

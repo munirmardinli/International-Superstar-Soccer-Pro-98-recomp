@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import fnmatch
 import os
+import platform
 import shutil
 import stat
 import subprocess
@@ -157,14 +158,25 @@ def extra_files() -> list[str]:
     return sorted(set(files))
 
 
+def linux_appimage_arch() -> str:
+    machine = platform.machine().lower()
+    if machine in {"x86_64", "amd64"}:
+        return "x86_64"
+    if machine in {"aarch64", "arm64"}:
+        return "aarch64"
+    die(f"unsupported Linux architecture for the AppImage: {machine}")
+    return machine
+
+
 def appimagetool() -> Path:
     found = shutil.which("appimagetool")
     if found:
         return Path(found)
-    local = ROOT / "build" / "appimagetool-x86_64.AppImage"
+    arch = linux_appimage_arch()
+    local = ROOT / "build" / f"appimagetool-{arch}.AppImage"
     if not local.is_file():
         local.parent.mkdir(parents=True, exist_ok=True)
-        url = "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+        url = f"https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-{arch}.AppImage"
         partial = local.with_suffix(".part")
         subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(partial), url], check=True)
         partial.replace(local)
@@ -215,6 +227,12 @@ def main() -> None:
     packed = [item for item in files if "cmake-clang-" in item or item.endswith(".zip") and "/toolchain/" in item]
     if packed:
         die("the Linux package does not include the compiler pack:\n  " + "\n  ".join(packed))
+    arch = linux_appimage_arch()
+    program = ROOT / BUILD / "ISSPro98Recomp"
+    kind = subprocess.check_output(["file", "-b", str(program)], text=True)
+    expected = "x86-64" if arch == "x86_64" else "ARM aarch64"
+    if "ELF" not in kind or expected not in kind:
+        die(f"{program} is not a Linux {arch} program: {kind.strip()}")
     out.parent.mkdir(parents=True, exist_ok=True)
     tool = appimagetool()
     with tempfile.TemporaryDirectory(prefix="iss98-appdir-") as tmp:
@@ -222,7 +240,7 @@ def main() -> None:
         appdir.mkdir()
         stage_appdir(files, appdir)
         env = os.environ.copy()
-        env["ARCH"] = "x86_64"
+        env["ARCH"] = arch
         env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
         subprocess.run([str(tool), str(appdir), str(out)], check=True, env=env)
     out.chmod(out.stat().st_mode | 0o755)

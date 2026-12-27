@@ -1,0 +1,123 @@
+# Linux ARM64. No disc, no retail BIOS, and no generated game C.
+# There is no portable compiler pack for Linux aarch64, so this job builds
+# with the runner's own compiler. The player package still contains the
+# executable, Python, and tcc, and installs nothing on the player's computer.
+name: Linux ARM64
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-arm64:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Fetch the engine checkouts
+        run: |
+          set -eu
+          git submodule update --init --recursive
+          test -f psxrecomp/psxrecomp_cli.py
+          test -f psxrecomp/recompiler/CMakeLists.txt
+          test -f recomp-ui/recomp_ui.cmake
+          test "$(git -C psxrecomp rev-parse HEAD)" = "$(awk '$1=="psxrecomp"{print $2}' framework_pins.txt)"
+          test "$(git -C recomp-ui rev-parse HEAD)" = "$(awk '$1=="recomp-ui"{print $2}' framework_pins.txt)"
+          test "$(uname -m)" = "aarch64"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Repository checks
+        run: |
+          set -eu
+          python3 tools/check_repo.py
+          found="$(find . \( -path ./psxrecomp -o -path ./recomp-ui -o -path ./.git \) -prune -o \
+            -type f \( -iname '*.cue' -o -iname '*.iso' -o -iname '*.chd' -o -iname '*.img' \
+              -o -iname 'SLES_012.18' -o -iname 'SCPH*.BIN' \) -print)"
+          if [ -n "$found" ]; then
+            echo "a disc, boot executable, or retail BIOS is in the checkout:"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: Build tools
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config clang \
+            zlib1g-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libxkbcommon-dev libwayland-dev \
+            libdbus-1-dev libudev-dev libasound2-dev libpulse-dev \
+            libdrm-dev libgbm-dev file curl
+
+      - name: Build the executable without the game code
+        run: |
+          set -eu
+          export CC=clang
+          export CXX=clang++
+          clang --version
+          # musl headers for the bundled tcc. The framework checks this SHA-256.
+          cache="psxrecomp/.cache/overlay-toolchain"
+          mkdir -p "$cache" .cache/overlay-toolchain
+          sha=a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
+          musl=".cache/overlay-toolchain/musl-1.2.5.tar.gz"
+          for url in https://musl.libc.org/releases/musl-1.2.5.tar.gz \
+            https://sources.buildroot.net/musl/musl-1.2.5.tar.gz; do
+            if curl -fsSL --retry 3 -o "$musl" "$url" && echo "$sha  $musl" | sha256sum -c -; then
+              cp "$musl" "$cache/musl-1.2.5.tar.gz"
+              break
+            fi
+            rm -f "$musl"
+          done
+          test -f .cache/overlay-toolchain/musl-1.2.5.tar.gz
+          bash setup.sh --montar-pacote --sim
+          file -b build-release/ISSPro98Recomp | grep -F "ARM aarch64"
+          mkdir -p build
+          curl -fsSL --retry 3 -o build/appimagetool-aarch64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-aarch64.AppImage
+          chmod +x build/appimagetool-aarch64.AppImage
+          version="$(python3 tools/version.py)"
+          python3 installer/make_package.py "dist/ISSPro98Recomp-v${version}-linux-arm64.AppImage" --executavel linux
+
+      - name: Check the Linux ARM64 package
+        run: |
+          set -eu
+          version="$(python3 tools/version.py)"
+          image="dist/ISSPro98Recomp-v${version}-linux-arm64.AppImage"
+          python3 tools/player_kit.py smoke "$image"
+          python3 tools/check_package.py "$image"
+          rm -rf build/emitter-smoke
+          mkdir -p build/emitter-smoke/bin
+          chmod +x "$image"
+          (cd build/emitter-smoke && APPIMAGE_EXTRACT_AND_RUN=1 "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
+          ln -s "$(command -v python3)" build/emitter-smoke/bin/python3
+          PATH="$PWD/build/emitter-smoke/bin" python3 \
+            build/emitter-smoke/squashfs-root/psxrecomp/psxrecomp_cli.py ensure-emitters \
+            --project-root build/emitter-smoke/squashfs-root --no-download
+          python3 build/emitter-smoke/squashfs-root/psxrecomp/psxrecomp_cli.py ensure-emitters \
+            --project-root build/emitter-smoke/squashfs-root --no-download
+
+      - name: Upload the Linux ARM64 player kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-arm64
+          path: |
+            dist/ISSPro98Recomp-v*-linux-arm64.AppImage
+          if-no-files-found: error

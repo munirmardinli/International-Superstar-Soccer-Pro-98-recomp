@@ -12,7 +12,10 @@ GitHub builds the executable without the game code, then packs:
 
 ```text
 dist/ISSPro98Recomp-v<version>-steamdeck-x86_64.AppImage
+dist/ISSPro98Recomp-v<version>-linux-arm64.AppImage
 ```
+
+The first file is for Linux x86_64 and Steam Deck. The second is for Linux ARM64.
 
 The AppImage contains:
 
@@ -51,6 +54,7 @@ The unpacked release must not contain:
 
 ```sh
 python3 tools/check_package.py "dist/ISSPro98Recomp-v$(python3 tools/version.py)-steamdeck-x86_64.AppImage"
+python3 tools/check_package.py "dist/ISSPro98Recomp-v$(python3 tools/version.py)-linux-arm64.AppImage"
 ```
 
 Then install with your own disc and save once. A package that only builds is not yet a tested game.

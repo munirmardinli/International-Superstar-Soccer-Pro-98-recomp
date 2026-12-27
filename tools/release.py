@@ -36,6 +36,11 @@ def host_package_names() -> list[str]:
         return [
             f"ISSPro98Recomp-v{ver}-macos-{arch}.dmg",
         ]
+    machine = platform.machine().lower()
+    if machine in {"aarch64", "arm64"}:
+        return [
+            f"ISSPro98Recomp-v{ver}-linux-arm64.AppImage",
+        ]
     return [
         f"ISSPro98Recomp-v{ver}-steamdeck-x86_64.AppImage",
     ]
@@ -100,6 +105,10 @@ def publish() -> None:
     print(f"published {tag}")
 
 
+def linux_arm64() -> bool:
+    return platform.machine().lower() in {"aarch64", "arm64"}
+
+
 def package_linux() -> None:
     """Build the Linux AppImage the same way the Steam Deck workflow does."""
     import hashlib
@@ -109,27 +118,36 @@ def package_linux() -> None:
 
     import player_kit
 
-    archive = player_kit.download_toolchain(ROOT / "build" / "player-kit")
-    dest = ROOT / "build" / "steamdeck-toolchain"
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.mkdir(parents=True)
-    with zipfile.ZipFile(archive) as zipped:
-        zipped.extractall(dest)
-    toolchain = dest if (dest / "bin" / "cmake").is_file() else None
-    if toolchain is None:
-        nested = [path for path in dest.iterdir() if path.is_dir() and (path / "bin" / "cmake").is_file()]
-        if len(nested) != 1:
-            raise SystemExit("compiler pack has no cmake")
-        toolchain = nested[0]
-    for binary in list((toolchain / "bin").iterdir()) + list((toolchain / "python" / "bin").iterdir()):
-        binary.chmod(binary.stat().st_mode | 0o111)
     env = os.environ.copy()
-    env["PATH"] = f"{toolchain / 'bin'}:{toolchain / 'python' / 'bin'}:{env.get('PATH', '')}"
-    env["RETCOMM_TOOLCHAIN_DIR"] = str(toolchain)
-    env["PSXRECOMP_TOOLCHAIN_DIR"] = str(toolchain)
-    env["CC"] = str(toolchain / "bin" / "clang")
-    env["CXX"] = str(toolchain / "bin" / "clang++")
+    if linux_arm64():
+        # RetroPorting publishes no Linux aarch64 compiler pack. The ARM64
+        # build uses the native compiler already on this machine.
+        for tool in ("cmake", "ninja", "clang", "clang++", "python3"):
+            if shutil.which(tool) is None:
+                raise SystemExit(f"Linux ARM64 build needs {tool} on PATH")
+        env["CC"] = shutil.which("clang") or "clang"
+        env["CXX"] = shutil.which("clang++") or "clang++"
+    else:
+        archive = player_kit.download_toolchain(ROOT / "build" / "player-kit")
+        dest = ROOT / "build" / "steamdeck-toolchain"
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.mkdir(parents=True)
+        with zipfile.ZipFile(archive) as zipped:
+            zipped.extractall(dest)
+        toolchain = dest if (dest / "bin" / "cmake").is_file() else None
+        if toolchain is None:
+            nested = [path for path in dest.iterdir() if path.is_dir() and (path / "bin" / "cmake").is_file()]
+            if len(nested) != 1:
+                raise SystemExit("compiler pack has no cmake")
+            toolchain = nested[0]
+        for binary in list((toolchain / "bin").iterdir()) + list((toolchain / "python" / "bin").iterdir()):
+            binary.chmod(binary.stat().st_mode | 0o111)
+        env["PATH"] = f"{toolchain / 'bin'}:{toolchain / 'python' / 'bin'}:{env.get('PATH', '')}"
+        env["RETCOMM_TOOLCHAIN_DIR"] = str(toolchain)
+        env["PSXRECOMP_TOOLCHAIN_DIR"] = str(toolchain)
+        env["CC"] = str(toolchain / "bin" / "clang")
+        env["CXX"] = str(toolchain / "bin" / "clang++")
 
     cache = ROOT / "psxrecomp" / ".cache" / "overlay-toolchain"
     local = ROOT / ".cache" / "overlay-toolchain"
@@ -157,7 +175,8 @@ def package_linux() -> None:
     shutil.copy2(musl, cache / "musl-1.2.5.tar.gz")
 
     subprocess.run(["bash", "setup.sh", "--montar-pacote", "--sim"], cwd=ROOT, env=env, check=True)
-    out = ROOT / "dist" / f"ISSPro98Recomp-v{version()}-steamdeck-x86_64.AppImage"
+    name = host_package_names()[0]
+    out = ROOT / "dist" / name
     run([sys.executable, "installer/make_package.py", str(out), "--executavel", "linux"])
 
 

@@ -41,6 +41,7 @@ REQUIRED = (
     "modulo/construir_modulo.py",
     "docs/README.md",
     ".github/workflows/steamdeck.yml",
+    ".github/workflows/linux-arm64.yml",
     ".github/workflows/macos.yml",
     ".github/workflows/release.yml",
     "psxrecomp/psxrecomp_cli.py",
