@@ -56,9 +56,12 @@ sudo apt update
 sudo apt install -y build-essential cmake ninja-build pkg-config clang python3 \
   zlib1g-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev \
   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
-  libxfixes-dev libxss-dev libxkbcommon-dev libwayland-dev \
-  libdbus-1-dev libudev-dev libasound2-dev libpulse-dev \
-  libdrm-dev libgbm-dev file curl
+  libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev \
+  libwayland-dev wayland-protocols libdecor-0-dev \
+  libdbus-1-dev libibus-1.0-dev libudev-dev libusb-1.0-0-dev \
+  libasound2-dev libpulse-dev libpipewire-0.3-dev \
+  libfribidi-dev libthai-dev libdrm-dev libgbm-dev \
+  file curl
 git submodule update --init --recursive
 python3 tools/release.py
 ```
